@@ -1,5 +1,5 @@
-# App names are unique across Fly.io: use the one you created.
-app = "gaia"
+# App names are unique across Fly.io.
+app = "gaia-plants"
 primary_region = "gru"
 kill_signal = "SIGTERM"
 kill_timeout = 40 # an update in progress may take up to 30 seconds
