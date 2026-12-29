@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"html"
 	"strconv"
 	"strings"
 
@@ -21,6 +22,11 @@ func (b *Bot) handleCallback(ctx context.Context, query *telego.CallbackQuery) e
 		return b.tapCare(ctx, query, plant.Action(verb), arg)
 	case verbUndo:
 		return b.tapUndo(ctx, query, arg)
+	case verbArchive:
+		return b.tapArchive(ctx, query, arg)
+	case verbKeep:
+		b.answer(ctx, query, "")
+		return b.edit(ctx, query.Message.GetMessageID(), message{html: "Tudo bem, ela continua na rotina."})
 	default:
 		b.answer(ctx, query, "Esse botão não vale mais.")
 		return nil
@@ -84,4 +90,17 @@ func (b *Bot) refreshTasks(ctx context.Context, query *telego.CallbackQuery, car
 	}
 	_, err = b.send(ctx, m)
 	return err
+}
+
+func (b *Bot) tapArchive(ctx context.Context, query *telego.CallbackQuery, plantID string) error {
+	p, err := b.care.Archive(ctx, plantID)
+	if err != nil {
+		b.answer(ctx, query, b.explain(err))
+		return nil
+	}
+	b.answer(ctx, query, "Arquivada.")
+	name := html.EscapeString(p.Name)
+	return b.edit(ctx, query.Message.GetMessageID(), message{
+		html: "<b>" + name + "</b> saiu da rotina. Para trazer de volta: /restaurar " + name,
+	})
 }

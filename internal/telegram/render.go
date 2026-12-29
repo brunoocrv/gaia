@@ -18,7 +18,9 @@ const maxMessageLength = 4096
 // Verbs of the callback data, which reads verb:argument. Care buttons use the
 // action's own name as the verb.
 const (
-	verbUndo = "undo"
+	verbUndo    = "undo"
+	verbArchive = "archive"
+	verbKeep    = "keep"
 )
 
 func button(text, verb, arg string) telego.InlineKeyboardButton {
@@ -170,6 +172,74 @@ func statusText(statuses []care.Status, today plant.Date) string {
 		sections[i] = fmt.Sprintf("%s\nConferir a terra: %s\nPoda: %s", bold(st.Plant.Name), due(st.NextCheck), pruning)
 	}
 	return strings.Join(sections, "\n\n")
+}
+
+func historyText(entries []care.HistoryEntry, today plant.Date) string {
+	lines := make([]string, len(entries))
+	for i, e := range entries {
+		by := ""
+		if e.By.Name != "" {
+			by = " (" + html.EscapeString(e.By.Name) + ")"
+		}
+		lines[i] = fmt.Sprintf("%s  %s: %s%s", formatDate(e.Date, today), bold(e.PlantName), actionName(e.Action), by)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func actionName(a plant.Action) string {
+	switch a {
+	case plant.Water:
+		return "rega"
+	case plant.StillMoist:
+		return "terra ainda úmida"
+	case plant.Prune:
+		return "poda"
+	case plant.PostponePruning:
+		return "poda adiada"
+	default:
+		return string(a)
+	}
+}
+
+func intervalText(warmDays, coolDays int) string {
+	return everyDays(warmDays) + " no calor e " + everyDays(coolDays) + " no frio"
+}
+
+func everyDays(n int) string {
+	if n == 1 {
+		return "todo dia"
+	}
+	return fmt.Sprintf("a cada %d dias", n)
+}
+
+func titleText(name, scientificName string) string {
+	if scientificName == "" {
+		return bold(name)
+	}
+	return bold(name) + " (<i>" + html.EscapeString(scientificName) + "</i>)"
+}
+
+func tipLines(tips plant.Tips) []string {
+	var lines []string
+	for _, tip := range []struct{ topic, text string }{
+		{"Rega", tips.Water}, {"Poda", tips.Pruning}, {"Luz", tips.Light},
+	} {
+		if tip.text != "" {
+			lines = append(lines, tip.topic+": "+html.EscapeString(tip.text))
+		}
+	}
+	return lines
+}
+
+func tipsText(p plant.Plant) string {
+	lines := append([]string{titleText(p.Name, p.ScientificName)}, tipLines(p.Tips)...)
+	if len(lines) == 1 {
+		lines = append(lines, "Sem dicas ainda. Escreva uma com /dica "+html.EscapeString(p.Name)+" rega e o texto.")
+	}
+	if p.Warning != "" {
+		lines = append(lines, "", html.EscapeString(p.Warning))
+	}
+	return strings.Join(lines, "\n")
 }
 
 func bold(s string) string { return "<b>" + html.EscapeString(s) + "</b>" }
