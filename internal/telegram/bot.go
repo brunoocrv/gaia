@@ -15,29 +15,47 @@ import (
 	"github.com/mymmrac/telego"
 	"github.com/mymmrac/telego/telegoapi"
 
+	"plant-bot/internal/advisor"
 	"plant-bot/internal/care"
 	"plant-bot/internal/plant"
 )
 
 const handleTimeout = 30 * time.Second
 
+// Advisor suggests the care routine of a plant.
+type Advisor interface {
+	Suggest(ctx context.Context, name string) (advisor.Advice, error)
+}
+
 type Config struct {
 	Username string // the bot's own username, without @
 	ChatID   int64
 	UserIDs  []int64
+	Advisor  Advisor // nil disables suggestions
+	Now      func() time.Time
 }
 
-// Bot handles updates one at a time, so its state needs no locking.
+// Bot handles updates and advice one at a time, so its state needs no locking.
 type Bot struct {
 	api      api
 	care     *care.Service
 	cfg      Config
 	logger   *slog.Logger
 	commands []command
+
+	drafts map[int64]*draft // by user ID
+	advice chan adviceResult
 }
 
 func New(api api, service *care.Service, cfg Config, logger *slog.Logger) *Bot {
-	b := &Bot{api: api, care: service, cfg: cfg, logger: logger}
+	b := &Bot{
+		api:    api,
+		care:   service,
+		cfg:    cfg,
+		logger: logger,
+		drafts: make(map[int64]*draft),
+		advice: make(chan adviceResult),
+	}
 	b.commands = b.commandList()
 	return b
 }
@@ -53,6 +71,8 @@ func (b *Bot) Run(ctx context.Context, updates <-chan telego.Update) {
 				return
 			}
 			b.handleUpdate(ctx, update)
+		case result := <-b.advice:
+			b.handleAdvice(ctx, result)
 		}
 	}
 }
@@ -94,8 +114,11 @@ func (b *Bot) handleMessage(ctx context.Context, msg *telego.Message) error {
 		}
 		return nil
 	}
-	if !b.allowed(msg.Chat.ID, msg.From.ID) || !isCommand {
+	if !b.allowed(msg.Chat.ID, msg.From.ID) {
 		return nil
+	}
+	if !isCommand {
+		return b.handleReply(ctx, msg)
 	}
 	i := slices.IndexFunc(b.commands, func(c command) bool { return c.name == name })
 	if i < 0 {
@@ -125,6 +148,9 @@ func (b *Bot) parseCommand(text string) (name, args string, ok bool) {
 type message struct {
 	html    string
 	buttons [][]telego.InlineKeyboardButton
+	// promptFor is the message whose author must reply with text. Groups need
+	// this because bots in privacy mode only receive replies to themselves.
+	promptFor int
 }
 
 func (m message) keyboard() *telego.InlineKeyboardMarkup {
@@ -143,6 +169,10 @@ func (b *Bot) send(ctx context.Context, m message) (messageID int, err error) {
 	// A nil keyboard stored in the interface field would be sent as null.
 	if keyboard := m.keyboard(); keyboard != nil {
 		params.ReplyMarkup = keyboard
+	}
+	if m.promptFor != 0 {
+		params.ReplyMarkup = &telego.ForceReply{ForceReply: true, Selective: true}
+		params.ReplyParameters = &telego.ReplyParameters{MessageID: m.promptFor, AllowSendingWithoutReply: true}
 	}
 	sent, err := b.api.SendMessage(ctx, params)
 	if err != nil {
@@ -219,7 +249,15 @@ func (b *Bot) explain(err error) string {
 	if ambiguous, ok := errors.AsType[*care.AmbiguousNameError](err); ok {
 		return "Encontrei mais de uma: " + strings.Join(ambiguous.Names, ", ") + ". Repita com o nome completo."
 	}
+	if taken, ok := errors.AsType[*care.NameTakenError](err); ok {
+		if taken.Existing.Archived {
+			return taken.Existing.Name + " está arquivada. Para trazer de volta: /restaurar " + taken.Existing.Name
+		}
+		return "Já existe uma planta chamada " + taken.Existing.Name + "."
+	}
 	switch {
+	case errors.Is(err, care.ErrInvalidName):
+		return fmt.Sprintf("O nome precisa ter de 1 a %d caracteres.", plant.MaxNameLength)
 	case errors.Is(err, care.ErrPlantNotFound):
 		return "Não encontrei essa planta. Veja os nomes em /plantas."
 	case errors.Is(err, care.ErrCareNotFound):

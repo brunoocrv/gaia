@@ -24,10 +24,12 @@ type api interface {
 
 // NewClient prepares a Telegram client. Its log lines may contain the token, so
 // logger must redact it.
-func NewClient(token string, logger *slog.Logger) (*telego.Bot, error) {
-	client, err := telego.NewBot(token,
+func NewClient(token string, logger *slog.Logger, opts ...telego.BotOption) (*telego.Bot, error) {
+	opts = append([]telego.BotOption{
 		telego.WithHTTPClient(&http.Client{Timeout: pollTimeout + 15*time.Second}),
-		telego.WithLogger(clientLogger{logger}))
+		telego.WithLogger(clientLogger{logger}),
+	}, opts...)
+	client, err := telego.NewBot(token, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("telegram client: %w", err)
 	}

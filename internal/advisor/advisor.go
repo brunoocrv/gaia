@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -100,50 +99,45 @@ Write names and tips in Brazilian Portuguese. Keep each tip to one or two short,
 
 For a status other than "recognized", use null for the numbers, empty strings for the texts and "not_sure" for toxicity. Leave options empty unless the status is "ambiguous".`
 
-var schema = object(map[string]any{
-	"status":          enum(string(Recognized), string(Ambiguous), string(Unknown)),
-	"common_name":     text,
-	"scientific_name": text,
-	"options": map[string]any{
-		"type":  "array",
-		"items": object(map[string]any{"common_name": text, "scientific_name": text}),
-	},
-	"warm_days":    optionalInteger,
-	"cool_days":    optionalInteger,
-	"pruning_days": optionalInteger,
-	"water_tip":    text,
-	"pruning_tip":  text,
-	"light_tip":    text,
-	"toxicity":     enum(toxic, notSure),
-})
-
 const (
 	toxic   = "toxic"
 	notSure = "not_sure"
 )
 
-var (
-	text            = map[string]any{"type": "string"}
-	optionalInteger = map[string]any{"type": []string{"integer", "null"}}
-)
-
-func enum(values ...string) map[string]any {
-	return map[string]any{"type": "string", "enum": values}
-}
-
-// object requires every property, since optional ones tend to be left out.
-func object(properties map[string]any) map[string]any {
-	required := make([]string, 0, len(properties))
-	for name := range properties {
-		required = append(required, name)
-	}
-	slices.Sort(required)
-	return map[string]any{
-		"type":                 "object",
-		"properties":           properties,
-		"required":             required,
-		"additionalProperties": false,
-	}
+// schema keeps its properties as raw JSON because the model writes them in the
+// order listed here, and it has to settle the status first. A Go map would sort
+// them by name.
+var schema = map[string]any{
+	"type":                 "object",
+	"additionalProperties": false,
+	"properties": json.RawMessage(`{
+		"status": {"type": "string", "enum": ["recognized", "ambiguous", "unknown"]},
+		"common_name": {"type": "string"},
+		"scientific_name": {"type": "string"},
+		"options": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"properties": {
+					"common_name": {"type": "string"},
+					"scientific_name": {"type": "string"}
+				},
+				"required": ["common_name", "scientific_name"]
+			}
+		},
+		"warm_days": {"type": ["integer", "null"]},
+		"cool_days": {"type": ["integer", "null"]},
+		"pruning_days": {"type": ["integer", "null"]},
+		"water_tip": {"type": "string"},
+		"pruning_tip": {"type": "string"},
+		"light_tip": {"type": "string"},
+		"toxicity": {"type": "string", "enum": ["toxic", "not_sure"]}
+	}`),
+	"required": []string{
+		"status", "common_name", "scientific_name", "options", "warm_days", "cool_days",
+		"pruning_days", "water_tip", "pruning_tip", "light_tip", "toxicity",
+	},
 }
 
 // Suggest looks up a plant by the name a person typed or by its scientific
@@ -217,6 +211,9 @@ func parse(data string) (Advice, error) {
 	if err := json.Unmarshal([]byte(data), &r); err != nil {
 		return Advice{}, fmt.Errorf("decode advice: %w", err)
 	}
+	// Structured outputs do not guarantee the capitalization of enum values.
+	r.Status = Status(strings.ToLower(string(r.Status)))
+	r.Toxicity = strings.ToLower(r.Toxicity)
 	switch r.Status {
 	case Unknown:
 		return Advice{Status: Unknown}, nil

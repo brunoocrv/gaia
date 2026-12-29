@@ -12,6 +12,8 @@ import (
 	"plant-bot/internal/plant"
 )
 
+const staleButton = "Esse botão não vale mais."
+
 func (b *Bot) handleCallback(ctx context.Context, query *telego.CallbackQuery) error {
 	if query.Message == nil || !b.allowed(query.Message.GetChat().ID, query.From.ID) {
 		return nil
@@ -24,11 +26,13 @@ func (b *Bot) handleCallback(ctx context.Context, query *telego.CallbackQuery) e
 		return b.tapUndo(ctx, query, arg)
 	case verbArchive:
 		return b.tapArchive(ctx, query, arg)
+	case verbNew:
+		return b.tapRegistration(ctx, query, arg)
 	case verbKeep:
 		b.answer(ctx, query, "")
 		return b.edit(ctx, query.Message.GetMessageID(), message{html: "Tudo bem, ela continua na rotina."})
 	default:
-		b.answer(ctx, query, "Esse botão não vale mais.")
+		b.answer(ctx, query, staleButton)
 		return nil
 	}
 }
@@ -51,7 +55,7 @@ func (b *Bot) tapCare(ctx context.Context, query *telego.CallbackQuery, action p
 func (b *Bot) tapUndo(ctx context.Context, query *telego.CallbackQuery, arg string) error {
 	id, err := strconv.ParseInt(arg, 10, 64)
 	if err != nil {
-		b.answer(ctx, query, "Esse botão não vale mais.")
+		b.answer(ctx, query, staleButton)
 		return nil
 	}
 	if _, err := b.care.Undo(ctx, id); err != nil {

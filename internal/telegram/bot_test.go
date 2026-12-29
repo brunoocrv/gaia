@@ -99,6 +99,7 @@ func newChatWith(t *testing.T, cfg Config) *chat {
 		t.Fatal(err)
 	}
 	c.care = care.NewService(store, saoPaulo, func() time.Time { return c.now })
+	cfg.Now = func() time.Time { return c.now }
 	c.bot = New(c, c.care, cfg, slog.New(slog.DiscardHandler))
 	return c
 }

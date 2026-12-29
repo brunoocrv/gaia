@@ -14,6 +14,7 @@ import (
 
 	"github.com/mymmrac/telego"
 
+	"plant-bot/internal/advisor"
 	"plant-bot/internal/care"
 	"plant-bot/internal/config"
 	"plant-bot/internal/reminder"
@@ -66,11 +67,16 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return fmt.Errorf("identify bot: %w", err)
 	}
 	service := care.NewService(store, loc, time.Now)
-	bot := telegram.New(client, service, telegram.Config{
+	botConfig := telegram.Config{
 		Username: me.Username,
 		ChatID:   cfg.ChatID,
 		UserIDs:  cfg.AllowedUserIDs,
-	}, logger)
+		Now:      time.Now,
+	}
+	if cfg.AnthropicAPIKey != "" {
+		botConfig.Advisor = advisor.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, logger)
+	}
+	bot := telegram.New(client, service, botConfig, logger)
 	if err := client.SetMyCommands(ctx, &telego.SetMyCommandsParams{Commands: bot.MenuCommands()}); err != nil {
 		logger.Warn("command menu not updated", "err", err)
 	}

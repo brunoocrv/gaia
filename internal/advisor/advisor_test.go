@@ -77,6 +77,9 @@ func TestSuggestRecognized(t *testing.T) {
 		if request.Model != "claude-haiku-5-5" || request.Messages[0].Content[0].Text != `"samambaia"` {
 			t.Errorf("request = %s", body)
 		}
+		if status, days := strings.Index(string(body), `"status"`), strings.Index(string(body), `"warm_days"`); status < 0 || status > days {
+			t.Errorf("status must come first in the schema: %s", body)
+		}
 		format := request.OutputConfig.Format
 		if format.Type != "json_schema" || format.Schema.AdditionalProperties == nil || *format.Schema.AdditionalProperties || len(format.Schema.Required) != 11 {
 			t.Errorf("format = %+v", format)
@@ -139,6 +142,7 @@ func TestParse(t *testing.T) {
 		want  Status // empty when the reply must be refused
 	}{
 		{"recognized", fern(nil), Recognized},
+		{"enum in another case", fern(map[string]any{"status": "Recognized", "toxicity": "Toxic"}), Recognized},
 		{"no pruning", fern(map[string]any{"pruning_days": nil}), Recognized},
 		{"unknown", fern(map[string]any{"status": "unknown"}), Unknown},
 		{"ambiguous", fern(map[string]any{"status": "ambiguous", "options": []any{jasmine}}), Ambiguous},

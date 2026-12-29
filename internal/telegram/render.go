@@ -21,6 +21,7 @@ const (
 	verbUndo    = "undo"
 	verbArchive = "archive"
 	verbKeep    = "keep"
+	verbNew     = "new"
 )
 
 func button(text, verb, arg string) telego.InlineKeyboardButton {

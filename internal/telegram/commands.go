@@ -32,6 +32,8 @@ func (b *Bot) commandList() []command {
 		{"historico", "[planta]", "Mostra os últimos registros", b.showHistory},
 		{"intervalo", "lavanda 2 10", "Ajusta os dias de rega, no calor e no frio", b.setIntervals},
 		{"dica", "lavanda [rega|poda|luz <texto>]", "Mostra as dicas da planta ou troca uma delas", b.tips},
+		{"nova", "[nome]", "Cadastra uma planta, passo a passo", b.startRegistration},
+		{"cancelar", "", "Desiste do cadastro em andamento", b.cancelRegistration},
 		{"arquivar", "lavanda", "Tira a planta da rotina", b.confirmArchive},
 		{"restaurar", "lavanda", "Devolve à rotina uma planta arquivada", b.restore},
 		{"id", "", "Mostra o ID do chat e o seu", b.showIDs},
