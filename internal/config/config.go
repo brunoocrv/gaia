@@ -13,22 +13,18 @@ import (
 )
 
 type Config struct {
-	TelegramToken   string
-	ChatID          int64   // 0 until configured
-	AllowedUserIDs  []int64 // empty until configured
-	ReminderTime    reminder.TimeOfDay
-	DBPath          string
-	AnthropicAPIKey string // empty disables suggestions
-	AnthropicModel  string
+	TelegramToken  string
+	ChatID         int64   // 0 until configured
+	AllowedUserIDs []int64 // empty until configured
+	ReminderTime   reminder.TimeOfDay
+	DBPath         string
 }
 
 // Load reads every setting through getenv and reports all problems at once.
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
-		TelegramToken:   getenv("TELEGRAM_TOKEN"),
-		DBPath:          cmp.Or(getenv("DB_PATH"), "./plants.db"),
-		AnthropicAPIKey: getenv("ANTHROPIC_API_KEY"),
-		AnthropicModel:  cmp.Or(getenv("ANTHROPIC_MODEL"), "claude-haiku-5-5"),
+		TelegramToken: getenv("TELEGRAM_TOKEN"),
+		DBPath:        cmp.Or(getenv("DB_PATH"), "./plants.db"),
 	}
 	var chatErr, usersErr, timeErr, tokenErr error
 	if cfg.TelegramToken == "" {

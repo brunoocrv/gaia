@@ -1,48 +1,16 @@
 package telegram
 
 import (
-	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mymmrac/telego"
 
-	"gaia/internal/advisor"
 	"gaia/internal/care"
 	"gaia/internal/plant"
 )
-
-type fakeAdvisor struct {
-	asked   []string
-	replies map[string]advisor.Advice
-}
-
-func (f *fakeAdvisor) Suggest(_ context.Context, name string) (advisor.Advice, error) {
-	f.asked = append(f.asked, name)
-	if advice, ok := f.replies[name]; ok {
-		return advice, nil
-	}
-	return advisor.Advice{}, errors.New("no answer in time")
-}
-
-func recognized(scientificName string, toxic bool) advisor.Advice {
-	return advisor.Advice{Status: advisor.Recognized, Routine: advisor.Routine{
-		Species:  advisor.Species{CommonName: "x", ScientificName: scientificName},
-		WarmDays: 3, CoolDays: 6, PruningDays: 45,
-		Tips:  plant.Tips{Water: "Regar quando a superfície secar.", Light: "Claridade."},
-		Toxic: toxic,
-	}}
-}
-
-func newChatWithAdvisor(t *testing.T, replies map[string]advisor.Advice) (*chat, *fakeAdvisor) {
-	f := &fakeAdvisor{replies: replies}
-	c := newChat(t)
-	c.bot.cfg.Advisor = f
-	return c, f
-}
 
 // replies answers the bot's latest message with text.
 func (c *chat) replies(user telego.User, text string) *sentMessage {
@@ -54,17 +22,6 @@ func (c *chat) replies(user telego.User, text string) *sentMessage {
 		MessageID: 5001, From: &user, Chat: telego.Chat{ID: groupID}, Text: text,
 		ReplyToMessage: &telego.Message{MessageID: c.lastID},
 	})
-	return c.last()
-}
-
-func (c *chat) waitForAdvice() *sentMessage {
-	c.t.Helper()
-	select {
-	case result := <-c.bot.advice:
-		c.bot.handleAdvice(c.t.Context(), result)
-	case <-time.After(5 * time.Second):
-		c.t.Fatal("no advice was requested")
-	}
 	return c.last()
 }
 
@@ -100,6 +57,9 @@ func TestManualRegistration(t *testing.T) {
 	c.expectAnswer("Esse cadastro não vale mais. Comece de novo com /nova.")
 
 	p := c.find("zamioculca")
+	if p.Tips.Water != "Regar só com a terra seca até a metade do vaso." {
+		t.Errorf("water tip = %q", p.Tips.Water)
+	}
 	if p.WarmDays != 7 || p.CoolDays != 14 || p.Pruning.EveryDays != 180 || p.Pruning.Next != plant.NewDate(2027, time.June, 28) {
 		t.Errorf("saved %+v with pruning %+v", p, p.Pruning)
 	}
@@ -190,89 +150,4 @@ func TestRegistrationExpires(t *testing.T) {
 	c.now = c.now.Add(draftLifetime)
 	c.taps(bruno, "Rega média (5 e 9 dias)")
 	c.expectAnswer("Esse cadastro não vale mais. Comece de novo com /nova.")
-}
-
-func TestSuggestionUsedAsIs(t *testing.T) {
-	c, _ := newChatWithAdvisor(t, map[string]advisor.Advice{"Antúrio": recognized("Anthurium andraeanum", true)})
-	c.says(bruno, "/nova antúrio").expect(t, "Procurando os cuidados...")
-	c.says(ana, "/hoje").expect(t, "Lavanda") // the bot keeps answering meanwhile
-	c.waitForAdvice()
-
-	c.lastID = 1 // the suggestion replaced the first message
-	c.last().expect(t, "<b>Antúrio</b> (<i>Anthurium andraeanum</i>)", "a cada 3 dias no calor", toxicWarning, "Sugestão de IA")
-	c.taps(bruno, "Usar")
-	c.taps(bruno, "Hoje").expect(t, toxicWarning)
-	c.taps(bruno, "Salvar")
-
-	p := c.find("antúrio")
-	if p.ScientificName != "Anthurium andraeanum" || p.WarmDays != 3 || p.Pruning.EveryDays != 45 || p.Warning != toxicWarning {
-		t.Errorf("saved %+v", p)
-	}
-}
-
-func TestSuggestionAdjusted(t *testing.T) {
-	c, _ := newChatWithAdvisor(t, map[string]advisor.Advice{"Samambaia": recognized("Nephrolepis exaltata", false)})
-	c.says(bruno, "/nova samambaia")
-	c.waitForAdvice().expect(t, notSureNote)
-	c.taps(bruno, "Ajustar")
-	c.taps(bruno, "Manter a sugestão (3 e 6 dias)")
-	c.data(c.lastID, "Manter a sugestão (45 dias)")
-	c.taps(bruno, "90 dias")
-	c.taps(bruno, "Hoje")
-	c.taps(bruno, "Salvar")
-
-	p := c.find("samambaia")
-	if p.WarmDays != 3 || p.Pruning.EveryDays != 90 || p.Tips.Water == "" || p.Warning != "" {
-		t.Errorf("saved %+v", p)
-	}
-}
-
-func TestAmbiguousSpecies(t *testing.T) {
-	ambiguous := advisor.Advice{Status: advisor.Ambiguous, Options: []advisor.Species{
-		{CommonName: "Jasmim-manga", ScientificName: "Plumeria rubra"},
-		{CommonName: "Jasmim-dos-poetas", ScientificName: "Jasminum polyanthum"},
-	}}
-	replies := map[string]advisor.Advice{
-		"Jasmim": ambiguous, "Plumeria rubra": recognized("Plumeria rubra", true), "Jasminum polyanthum": ambiguous,
-	}
-
-	c, asked := newChatWithAdvisor(t, replies)
-	c.says(bruno, "/nova jasmim")
-	c.waitForAdvice().expect(t, "Qual é a sua?")
-	c.taps(bruno, "Jasmim-manga (Plumeria rubra)").expect(t, "Procurando")
-	c.waitForAdvice().expect(t, "<b>Jasmim</b> (<i>Plumeria rubra</i>)")
-	if !slices.Equal(asked.asked, []string{"Jasmim", "Plumeria rubra"}) {
-		t.Errorf("asked for %v", asked.asked)
-	}
-
-	c.says(bruno, "/nova jasmim")
-	c.waitForAdvice()
-	c.taps(bruno, "Nenhuma destas").expect(t, "Como ela gosta da rega?")
-
-	c.says(bruno, "/nova jasmim")
-	c.waitForAdvice()
-	c.taps(bruno, "Jasmim-dos-poetas (Jasminum polyanthum)")
-	c.waitForAdvice().expect(t, "Não reconheci essa planta.") // still ambiguous: stop asking
-}
-
-func TestNoSuggestionFallsBackToManual(t *testing.T) {
-	c, _ := newChatWithAdvisor(t, map[string]advisor.Advice{"Xablau": {Status: advisor.Unknown}})
-	c.says(bruno, "/nova xablau")
-	c.waitForAdvice().expect(t, "Não reconheci essa planta.", "Como ela gosta da rega?")
-	c.says(bruno, "/nova samambaia") // the fake advisor fails for this one
-	c.waitForAdvice().expect(t, "Não consegui uma sugestão agora.", "Como ela gosta da rega?")
-	if got := labels(c.last().keyboard); strings.HasPrefix(got[0], "Manter") {
-		t.Errorf("offered to keep a suggestion that never came: %v", got)
-	}
-}
-
-func TestAdviceForACanceledDraftIsDropped(t *testing.T) {
-	c, _ := newChatWithAdvisor(t, map[string]advisor.Advice{"Samambaia": recognized("Nephrolepis exaltata", false)})
-	c.says(bruno, "/nova samambaia")
-	c.says(bruno, "/cancelar")
-	c.waitForAdvice()
-	c.messages[1].expect(t, "Procurando")
-	if c.messages[1].edits != 0 {
-		t.Error("the late advice changed the message")
-	}
 }

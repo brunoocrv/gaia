@@ -11,7 +11,7 @@ import (
 func TestRedactorHidesTheTokenInURLErrors(t *testing.T) {
 	const token = "123456:AAH-secret_token"
 	var out strings.Builder
-	logger := slog.New(slog.NewTextHandler(redactor{w: &out, secrets: []string{token, ""}}, nil))
+	logger := slog.New(slog.NewTextHandler(redactor{w: &out, secret: token}, nil))
 
 	logger.Error("poll", "err", &url.Error{Op: "Post", URL: "https://api.telegram.org/bot" + token + "/getUpdates", Err: errors.New("timeout")})
 

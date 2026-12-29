@@ -13,16 +13,14 @@ const (
 )
 
 type Plant struct {
-	ID             string
-	Name           string
-	ScientificName string
-	Position       int
-	WarmDays       int // days between soil checks from October to March
-	CoolDays       int // days between soil checks from April to September
-	Pruning        *Pruning
-	Tips           Tips
-	Warning        string
-	Archived       bool
+	ID       string
+	Name     string
+	Position int
+	WarmDays int // days between soil checks from October to March
+	CoolDays int // days between soil checks from April to September
+	Pruning  *Pruning
+	Tips     Tips
+	Archived bool
 }
 
 // Pruning is a plant's pruning reminder. A plant without one has a nil Pruning.

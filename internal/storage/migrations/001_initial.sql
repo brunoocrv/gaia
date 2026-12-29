@@ -1,7 +1,6 @@
 CREATE TABLE plants (
   id               TEXT PRIMARY KEY,
   name             TEXT NOT NULL,
-  scientific_name  TEXT NOT NULL DEFAULT '',
   position         INTEGER NOT NULL,
   warm_days        INTEGER NOT NULL CHECK (warm_days > 0),
   cool_days        INTEGER NOT NULL CHECK (cool_days > 0),
@@ -10,7 +9,6 @@ CREATE TABLE plants (
   water_tip        TEXT NOT NULL DEFAULT '',
   pruning_tip      TEXT NOT NULL DEFAULT '',
   light_tip        TEXT NOT NULL DEFAULT '',
-  warning          TEXT NOT NULL DEFAULT '',
   archived_at      TEXT,
   CHECK ((pruning_days IS NULL) = (next_pruning IS NULL))
 );

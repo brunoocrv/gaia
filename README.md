@@ -16,10 +16,7 @@ no HTTPS and no open port.
    the users are set, it only answers `/id`.
 4. Have each person send `/id` in the group. Put the chat ID in `TELEGRAM_CHAT_ID`
    and the user IDs, separated by commas, in `ALLOWED_USER_IDS`. Restart the bot.
-5. For care suggestions in `/nova`, create an API key with a low spending limit in
-   the [Claude Console](https://platform.claude.com) and set `ANTHROPIC_API_KEY`.
-   Without it, plants are registered by hand.
-6. Send `/ajuda` for the commands. If a plant was watered after the dates in
+5. Send `/ajuda` for the commands. If a plant was watered after the dates in
    `seed/plants.json`, record it with `/regar`.
 
 ## Settings
@@ -31,8 +28,6 @@ no HTTPS and no open port.
 | `ALLOWED_USER_IDS` | | For example `111,222` |
 | `REMINDER_TIME` | `08:00` | São Paulo time, before 21:00 |
 | `DB_PATH` | `./plants.db` | `/data/plants.db` in the container |
-| `ANTHROPIC_API_KEY` | | Enables suggestions |
-| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | |
 
 ## Run locally
 
@@ -99,12 +94,6 @@ fly ssh console -C "rm /data/backup.db"
 go vet ./... && go test -race ./...
 ```
 
-To check the quality of the suggestions against the real API, with 26 plant names:
-
-```bash
-ANTHROPIC_API_KEY=... go run ./cmd/evaluate
-```
-
 | Package | |
 |---|---|
 | `internal/plant` | Dates and care rules, with no I/O |
@@ -112,7 +101,6 @@ ANTHROPIC_API_KEY=... go run ./cmd/evaluate
 | `internal/storage` | SQLite, migrations and seed |
 | `internal/telegram` | Commands, buttons and texts |
 | `internal/reminder` | The daily message |
-| `internal/advisor` | Suggestions from Claude |
 
 To change the schema, add a numbered file to `internal/storage/migrations`. Never
 edit one that has been deployed.
@@ -124,10 +112,13 @@ edit one that has been deployed.
 - A message's buttons say which plants it shows, so old messages keep working after
   a restart. Each tap redraws the message from the database.
 - Recording a pruning older than the last one only adds it to the history.
+- A new plant starts from one of four watering profiles, each with its days and its soil
+  tip. They are a table in `internal/telegram/registration.go`; `/intervalo` and `/dica`
+  adjust each plant.
 - A registration expires 10 minutes after its last answer, and a restart drops it.
 - The container starts as root only to take ownership of the volume, then runs as an
   unprivileged user.
-- The token and the API key are removed from every log line.
+- The token is removed from every log line.
 
 ### If the bot goes quiet
 

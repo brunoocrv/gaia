@@ -245,14 +245,12 @@ func checkName(plants []plant.Plant, name string) error {
 
 // NewPlant describes a plant to be added to the routine.
 type NewPlant struct {
-	Name           string
-	ScientificName string
-	WarmDays       int
-	CoolDays       int
-	PruningDays    int // 0 means no pruning reminder
-	Tips           plant.Tips
-	Warning        string
-	LastWatered    *plant.Date // nil when unknown, which leaves the plant due today
+	Name        string
+	WarmDays    int
+	CoolDays    int
+	PruningDays int // 0 means no pruning reminder
+	Tips        plant.Tips
+	LastWatered *plant.Date // nil when unknown, which leaves the plant due today
 }
 
 // AddPlant stores n at the end of the list.
@@ -272,12 +270,10 @@ func (s *Service) AddPlant(ctx context.Context, n NewPlant, by plant.User) (plan
 		ID: plant.NewID(n.Name, func(id string) bool {
 			return slices.ContainsFunc(plants, func(p plant.Plant) bool { return p.ID == id })
 		}),
-		Name:           n.Name,
-		ScientificName: n.ScientificName,
-		WarmDays:       n.WarmDays,
-		CoolDays:       n.CoolDays,
-		Tips:           n.Tips,
-		Warning:        n.Warning,
+		Name:     n.Name,
+		WarmDays: n.WarmDays,
+		CoolDays: n.CoolDays,
+		Tips:     n.Tips,
 	}
 	if n.PruningDays > 0 {
 		p.Pruning = &plant.Pruning{EveryDays: n.PruningDays, Next: today.AddDays(n.PruningDays)}

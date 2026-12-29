@@ -14,8 +14,8 @@ import (
 // seedAuthor signs the initial watering records. /historico shows it.
 const seedAuthor = "carga inicial"
 
-const plantColumns = `id, name, scientific_name, position, warm_days, cool_days,
-	pruning_days, next_pruning, water_tip, pruning_tip, light_tip, warning, archived_at IS NOT NULL`
+const plantColumns = `id, name, position, warm_days, cool_days,
+	pruning_days, next_pruning, water_tip, pruning_tip, light_tip, archived_at IS NOT NULL`
 
 // querier is satisfied by both *sql.DB and *sql.Tx.
 type querier interface {
@@ -33,8 +33,8 @@ func scanPlant(row scanner) (plant.Plant, error) {
 		pruningDays sql.NullInt64
 		nextPruning sql.NullString
 	)
-	err := row.Scan(&p.ID, &p.Name, &p.ScientificName, &p.Position, &p.WarmDays, &p.CoolDays,
-		&pruningDays, &nextPruning, &p.Tips.Water, &p.Tips.Pruning, &p.Tips.Light, &p.Warning, &p.Archived)
+	err := row.Scan(&p.ID, &p.Name, &p.Position, &p.WarmDays, &p.CoolDays,
+		&pruningDays, &nextPruning, &p.Tips.Water, &p.Tips.Pruning, &p.Tips.Light, &p.Archived)
 	if err != nil {
 		return plant.Plant{}, err
 	}
@@ -102,11 +102,11 @@ func insertPlant(ctx context.Context, q querier, p plant.Plant) error {
 		nextPruning = nullDate(&p.Pruning.Next)
 	}
 	_, err := q.ExecContext(ctx, `INSERT INTO plants
-		(id, name, scientific_name, position, warm_days, cool_days, pruning_days, next_pruning,
-		 water_tip, pruning_tip, light_tip, warning)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.ID, p.Name, p.ScientificName, p.Position, p.WarmDays, p.CoolDays, pruningDays, nextPruning,
-		p.Tips.Water, p.Tips.Pruning, p.Tips.Light, p.Warning)
+		(id, name, position, warm_days, cool_days, pruning_days, next_pruning,
+		 water_tip, pruning_tip, light_tip)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ID, p.Name, p.Position, p.WarmDays, p.CoolDays, pruningDays, nextPruning,
+		p.Tips.Water, p.Tips.Pruning, p.Tips.Light)
 	return err
 }
 

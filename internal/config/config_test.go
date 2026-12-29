@@ -17,7 +17,7 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.ReminderTime != (reminder.TimeOfDay{Hour: 8}) || cfg.DBPath != "./plants.db" || cfg.AnthropicModel != "claude-haiku-5-5" {
+	if cfg.ReminderTime != (reminder.TimeOfDay{Hour: 8}) || cfg.DBPath != "./plants.db" {
 		t.Errorf("defaults = %+v", cfg)
 	}
 	if cfg.ChatID != 0 || len(cfg.AllowedUserIDs) != 0 {

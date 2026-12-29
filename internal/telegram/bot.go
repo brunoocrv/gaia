@@ -15,27 +15,20 @@ import (
 	"github.com/mymmrac/telego"
 	"github.com/mymmrac/telego/telegoapi"
 
-	"gaia/internal/advisor"
 	"gaia/internal/care"
 	"gaia/internal/plant"
 )
 
 const handleTimeout = 30 * time.Second
 
-// Advisor suggests the care routine of a plant.
-type Advisor interface {
-	Suggest(ctx context.Context, name string) (advisor.Advice, error)
-}
-
 type Config struct {
 	Username string // the bot's own username, without @
 	ChatID   int64
 	UserIDs  []int64
-	Advisor  Advisor // nil disables suggestions
 	Now      func() time.Time
 }
 
-// Bot handles updates and advice one at a time, so its state needs no locking.
+// Bot handles updates one at a time, so its state needs no locking.
 type Bot struct {
 	api      api
 	care     *care.Service
@@ -44,7 +37,6 @@ type Bot struct {
 	commands []command
 
 	drafts map[int64]*draft // by user ID
-	advice chan adviceResult
 }
 
 func New(api api, service *care.Service, cfg Config, logger *slog.Logger) *Bot {
@@ -54,7 +46,6 @@ func New(api api, service *care.Service, cfg Config, logger *slog.Logger) *Bot {
 		cfg:    cfg,
 		logger: logger,
 		drafts: make(map[int64]*draft),
-		advice: make(chan adviceResult),
 	}
 	b.commands = b.commandList()
 	return b
@@ -71,8 +62,6 @@ func (b *Bot) Run(ctx context.Context, updates <-chan telego.Update) {
 				return
 			}
 			b.handleUpdate(ctx, update)
-		case result := <-b.advice:
-			b.handleAdvice(ctx, result)
 		}
 	}
 }

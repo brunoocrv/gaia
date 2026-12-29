@@ -14,7 +14,6 @@ import (
 
 	"github.com/mymmrac/telego"
 
-	"gaia/internal/advisor"
 	"gaia/internal/care"
 	"gaia/internal/config"
 	"gaia/internal/reminder"
@@ -31,10 +30,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	logger := slog.New(slog.NewTextHandler(redactor{
-		w:       os.Stderr,
-		secrets: []string{cfg.TelegramToken, cfg.AnthropicAPIKey},
-	}, nil))
+	logger := slog.New(slog.NewTextHandler(redactor{w: os.Stderr, secret: cfg.TelegramToken}, nil))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -67,16 +63,12 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return fmt.Errorf("identify bot: %w", err)
 	}
 	service := care.NewService(store, loc, time.Now)
-	botConfig := telegram.Config{
+	bot := telegram.New(client, service, telegram.Config{
 		Username: me.Username,
 		ChatID:   cfg.ChatID,
 		UserIDs:  cfg.AllowedUserIDs,
 		Now:      time.Now,
-	}
-	if cfg.AnthropicAPIKey != "" {
-		botConfig.Advisor = advisor.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, logger)
-	}
-	bot := telegram.New(client, service, botConfig, logger)
+	}, logger)
 	if err := client.SetMyCommands(ctx, &telego.SetMyCommandsParams{Commands: bot.MenuCommands()}); err != nil {
 		logger.Warn("command menu not updated", "err", err)
 	}

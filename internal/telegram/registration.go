@@ -14,28 +14,23 @@ import (
 
 	"github.com/mymmrac/telego"
 
-	"gaia/internal/advisor"
 	"gaia/internal/care"
 	"gaia/internal/plant"
 )
 
 const draftLifetime = 10 * time.Minute
 
-const (
-	toxicWarning = "Pode ser tóxica para crianças e animais. Mantenha fora do alcance e confirme a espécie."
-	notSureNote  = "Não sei se é tóxica. Confirme antes de deixar ao alcance de crianças e animais."
-)
-
-// wateringProfiles are starting points; /intervalo adjusts them later.
+// wateringProfiles are starting points; /intervalo and /dica adjust them later.
 var wateringProfiles = []struct {
 	label      string
 	warm, cool int
 	examples   string
+	tip        string
 }{
-	{"Gosta de umidade", 2, 4, "samambaia, gardênia"},
-	{"Rega média", 5, 9, "jiboia, ráfia"},
-	{"Prefere secar", 7, 14, "zamioculca"},
-	{"Suculenta ou cacto", 15, 30, "espada-de-são-jorge"},
+	{"Gosta de umidade", 2, 4, "samambaia, gardênia", "Regar quando a superfície da terra começar a secar."},
+	{"Rega média", 5, 9, "jiboia, ráfia", "Regar quando os 3 cm de cima da terra estiverem secos."},
+	{"Prefere secar", 7, 14, "zamioculca", "Regar só com a terra seca até a metade do vaso."},
+	{"Suculenta ou cacto", 15, 30, "espada-de-são-jorge", "Regar só com a terra seca até o fundo."},
 }
 
 var pruningChoices = []int{60, 90, 180, 365}
@@ -46,9 +41,6 @@ type step string
 
 const (
 	stepName        step = "name"
-	stepAdvice      step = "advice" // waiting for the advisor, not for the user
-	stepSpecies     step = "species"
-	stepSuggestion  step = "suggestion"
 	stepProfile     step = "profile"
 	stepDays        step = "days"
 	stepPruning     step = "pruning"
@@ -59,10 +51,7 @@ const (
 // Choices offered by the buttons. The others are list positions or numbers of days.
 const (
 	choiceNone      = "none"
-	choiceUse       = "use"
-	choiceAdjust    = "adjust"
 	choiceCancel    = "cancel"
-	choiceKeep      = "keep"
 	choiceCustom    = "custom"
 	choiceToday     = "today"
 	choiceYesterday = "yesterday"
@@ -79,17 +68,7 @@ type draft struct {
 	messageID int // the bot message with the current question; 0 to send a new one
 	step      step
 	lastUsed  time.Time
-
 	plant     care.NewPlant
-	species   []advisor.Species
-	suggested bool   // the routine in plant came from the advisor
-	note      string // shown to the user but not saved
-}
-
-type adviceResult struct {
-	draftID string
-	advice  advisor.Advice
-	err     error
 }
 
 func (b *Bot) startRegistration(ctx context.Context, msg *telego.Message, args string) error {
@@ -151,10 +130,7 @@ func (b *Bot) receiveName(ctx context.Context, d *draft, text string) error {
 	}
 	d.plant.Name = name
 	d.messageID = 0
-	if b.cfg.Advisor == nil {
-		return b.askProfile(ctx, d, "")
-	}
-	return b.requestAdvice(ctx, d, name)
+	return b.askProfile(ctx, d)
 }
 
 func capitalize(s string) string {
@@ -174,51 +150,6 @@ func (b *Bot) receiveDays(ctx context.Context, d *draft, text string) error {
 		}
 	}
 	return b.askDays(ctx, d, "Não entendi.")
-}
-
-// requestAdvice asks in the background, so the bot keeps answering meanwhile.
-// The result comes back through b.advice.
-func (b *Bot) requestAdvice(ctx context.Context, d *draft, name string) error {
-	d.step = stepAdvice
-	if err := b.show(ctx, d, message{html: "Procurando os cuidados..."}); err != nil {
-		return err
-	}
-	// The request outlives this update; the advisor sets its own deadline.
-	ctx = context.WithoutCancel(ctx)
-	go func() {
-		advice, err := b.cfg.Advisor.Suggest(ctx, name)
-		b.advice <- adviceResult{draftID: d.id, advice: advice, err: err}
-	}()
-	return nil
-}
-
-func (b *Bot) handleAdvice(ctx context.Context, result adviceResult) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), handleTimeout)
-	defer cancel()
-	if err := b.receiveAdvice(ctx, result); err != nil {
-		b.logger.Error("advice not delivered", "err", err)
-	}
-}
-
-func (b *Bot) receiveAdvice(ctx context.Context, result adviceResult) error {
-	d := b.draftByID(result.draftID)
-	if d == nil || d.step != stepAdvice { // canceled or replaced meanwhile
-		return nil
-	}
-	d.lastUsed = b.cfg.Now()
-	if result.err != nil {
-		b.logger.Warn("no suggestion", "err", result.err)
-		return b.askProfile(ctx, d, "Não consegui uma sugestão agora. Vamos preencher à mão.")
-	}
-	switch {
-	case result.advice.Status == advisor.Recognized:
-		return b.showSuggestion(ctx, d, result.advice.Routine)
-	case result.advice.Status == advisor.Ambiguous && d.species == nil:
-		d.species = result.advice.Options
-		return b.askSpecies(ctx, d)
-	default:
-		return b.askProfile(ctx, d, "Não reconheci essa planta. Vamos preencher à mão.")
-	}
 }
 
 func (b *Bot) draftByID(id string) *draft {
@@ -258,13 +189,6 @@ func (b *Bot) tapRegistration(ctx context.Context, query *telego.CallbackQuery, 
 		return b.show(ctx, d, message{html: "Cadastro cancelado."})
 	}
 	switch d.step {
-	case stepSpecies:
-		return b.chooseSpecies(ctx, d, choice)
-	case stepSuggestion:
-		if choice == choiceUse {
-			return b.askLastWatered(ctx, d)
-		}
-		return b.askProfile(ctx, d, "")
 	case stepProfile:
 		return b.chooseProfile(ctx, d, choice)
 	case stepPruning:
@@ -276,20 +200,8 @@ func (b *Bot) tapRegistration(ctx context.Context, query *telego.CallbackQuery, 
 	}
 }
 
-func (b *Bot) chooseSpecies(ctx context.Context, d *draft, choice string) error {
-	i, err := strconv.Atoi(choice)
-	if err != nil || i < 0 || i >= len(d.species) {
-		return b.askProfile(ctx, d, "")
-	}
-	d.plant.ScientificName = d.species[i].ScientificName
-	return b.requestAdvice(ctx, d, d.species[i].ScientificName)
-}
-
 func (b *Bot) chooseProfile(ctx context.Context, d *draft, choice string) error {
-	switch choice {
-	case choiceKeep:
-		return b.askPruning(ctx, d)
-	case choiceCustom:
+	if choice == choiceCustom {
 		// The answer is a text, which needs a new message; retire this one.
 		if err := b.show(ctx, d, message{html: d.title() + "\nDias de rega: escolher"}); err != nil {
 			return err
@@ -300,16 +212,14 @@ func (b *Bot) chooseProfile(ctx context.Context, d *draft, choice string) error 
 	if err != nil || i < 0 || i >= len(wateringProfiles) {
 		return nil
 	}
-	d.plant.WarmDays, d.plant.CoolDays = wateringProfiles[i].warm, wateringProfiles[i].cool
+	profile := wateringProfiles[i]
+	d.plant.WarmDays, d.plant.CoolDays = profile.warm, profile.cool
+	d.plant.Tips.Water = profile.tip
 	return b.askPruning(ctx, d)
 }
 
 func (b *Bot) choosePruning(ctx context.Context, d *draft, choice string) error {
-	switch choice {
-	case choiceKeep:
-	case choiceNone:
-		d.plant.PruningDays = 0
-	default:
+	if choice != choiceNone {
 		days, err := strconv.Atoi(choice)
 		if err != nil || !slices.Contains(pruningChoices, days) {
 			return nil
@@ -374,43 +284,9 @@ func (b *Bot) askDays(ctx context.Context, d *draft, notice string) error {
 		plant.MaxIntervalDays)))
 }
 
-func (b *Bot) askSpecies(ctx context.Context, d *draft) error {
-	d.step = stepSpecies
-	m := message{html: "Há mais de uma planta com o nome " + bold(d.plant.Name) + ". Qual é a sua?"}
-	for i, s := range d.species {
-		m.buttons = append(m.buttons, d.row(s.CommonName+" ("+s.ScientificName+")", strconv.Itoa(i)))
-	}
-	m.buttons = append(m.buttons, d.row("Nenhuma destas", choiceNone))
-	return b.show(ctx, d, m)
-}
-
-func (b *Bot) showSuggestion(ctx context.Context, d *draft, r advisor.Routine) error {
-	d.step = stepSuggestion
-	d.suggested = true
-	d.plant.ScientificName = r.ScientificName
-	d.plant.WarmDays, d.plant.CoolDays = r.WarmDays, r.CoolDays
-	d.plant.PruningDays = r.PruningDays
-	d.plant.Tips = r.Tips
-	if r.Toxic {
-		d.plant.Warning = toxicWarning
-	} else {
-		d.note = notSureNote
-	}
-	return b.show(ctx, d, message{
-		html: d.describe("") + "\n\nSugestão de IA. Ajuste conforme a planta reagir.",
-		buttons: [][]telego.InlineKeyboardButton{{
-			d.button("Usar", choiceUse), d.button("Ajustar", choiceAdjust), d.button("Cancelar", choiceCancel),
-		}},
-	})
-}
-
-func (b *Bot) askProfile(ctx context.Context, d *draft, notice string) error {
+func (b *Bot) askProfile(ctx context.Context, d *draft) error {
 	d.step = stepProfile
 	var m message
-	if d.suggested {
-		m.buttons = append(m.buttons, d.row(
-			fmt.Sprintf("Manter a sugestão (%d e %d dias)", d.plant.WarmDays, d.plant.CoolDays), choiceKeep))
-	}
 	lines := []string{d.title(), "Como ela gosta da rega?", ""}
 	for i, p := range wateringProfiles {
 		lines = append(lines, p.label+": "+p.examples)
@@ -418,20 +294,13 @@ func (b *Bot) askProfile(ctx context.Context, d *draft, notice string) error {
 	}
 	lines = append(lines, "", "Os dias são os do calor e os do frio.")
 	m.buttons = append(m.buttons, d.row("Escolher os dias", choiceCustom))
-	m.html = withNotice(notice, strings.Join(lines, "\n"))
+	m.html = strings.Join(lines, "\n")
 	return b.show(ctx, d, m)
 }
 
 func (b *Bot) askPruning(ctx context.Context, d *draft) error {
 	d.step = stepPruning
 	m := message{html: d.title() + "\nDe quanto em quanto tempo podar?"}
-	if d.suggested {
-		label := "Manter a sugestão (sem lembrete)"
-		if d.plant.PruningDays > 0 {
-			label = fmt.Sprintf("Manter a sugestão (%d dias)", d.plant.PruningDays)
-		}
-		m.buttons = append(m.buttons, d.row(label, choiceKeep))
-	}
 	var choices []telego.InlineKeyboardButton
 	for _, days := range pruningChoices {
 		choices = append(choices, d.button(fmt.Sprintf("%d dias", days), strconv.Itoa(days)))
@@ -457,7 +326,7 @@ func (b *Bot) showSummary(ctx context.Context, d *draft) error {
 		watered = formatDate(*d.plant.LastWatered, b.care.Today())
 	}
 	return b.show(ctx, d, message{
-		html: d.describe("Última rega: " + watered),
+		html: d.describe(watered),
 		buttons: [][]telego.InlineKeyboardButton{{
 			d.button("Salvar", choiceSave), d.button("Cancelar", choiceCancel),
 		}},
@@ -472,10 +341,10 @@ func (d *draft) row(text, choice string) []telego.InlineKeyboardButton {
 	return []telego.InlineKeyboardButton{d.button(text, choice)}
 }
 
-func (d *draft) title() string { return titleText(d.plant.Name, d.plant.ScientificName) }
+func (d *draft) title() string { return bold(d.plant.Name) }
 
-// describe lists what will be saved, with an optional extra line.
-func (d *draft) describe(extra string) string {
+// describe lists what will be saved.
+func (d *draft) describe(lastWatered string) string {
 	pruning := "sem lembrete"
 	if d.plant.PruningDays > 0 {
 		pruning = everyDays(d.plant.PruningDays)
@@ -484,18 +353,11 @@ func (d *draft) describe(extra string) string {
 		d.title(), "",
 		"Conferir a terra: " + intervalText(d.plant.WarmDays, d.plant.CoolDays),
 		"Podar: " + pruning,
-	}
-	if extra != "" {
-		lines = append(lines, extra)
+		"Última rega: " + lastWatered,
 	}
 	if tips := tipLines(d.plant.Tips); len(tips) > 0 {
 		lines = append(lines, "")
 		lines = append(lines, tips...)
-	}
-	for _, note := range []string{d.plant.Warning, d.note} {
-		if note != "" {
-			lines = append(lines, "", note)
-		}
 	}
 	return strings.Join(lines, "\n")
 }

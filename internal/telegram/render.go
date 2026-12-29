@@ -213,13 +213,6 @@ func everyDays(n int) string {
 	return fmt.Sprintf("a cada %d dias", n)
 }
 
-func titleText(name, scientificName string) string {
-	if scientificName == "" {
-		return bold(name)
-	}
-	return bold(name) + " (<i>" + html.EscapeString(scientificName) + "</i>)"
-}
-
 func tipLines(tips plant.Tips) []string {
 	var lines []string
 	for _, tip := range []struct{ topic, text string }{
@@ -233,12 +226,9 @@ func tipLines(tips plant.Tips) []string {
 }
 
 func tipsText(p plant.Plant) string {
-	lines := append([]string{titleText(p.Name, p.ScientificName)}, tipLines(p.Tips)...)
+	lines := append([]string{bold(p.Name)}, tipLines(p.Tips)...)
 	if len(lines) == 1 {
 		lines = append(lines, "Sem dicas ainda. Escreva uma com /dica "+html.EscapeString(p.Name)+" rega e o texto.")
-	}
-	if p.Warning != "" {
-		lines = append(lines, "", html.EscapeString(p.Warning))
 	}
 	return strings.Join(lines, "\n")
 }
