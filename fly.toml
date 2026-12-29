@@ -1,0 +1,24 @@
+# App names are unique across Fly.io: use the one you created.
+app = "plant-bot"
+primary_region = "gru"
+kill_signal = "SIGTERM"
+kill_timeout = 40 # an update in progress may take up to 30 seconds
+
+# There is no [http_service] because the bot polls Telegram and accepts no
+# connections. Without one, Fly.io also never stops the Machine for being idle.
+
+[env]
+  REMINDER_TIME = "08:00"
+
+[mounts]
+  source = "plants_data"
+  destination = "/data"
+  initial_size = "1gb"
+  snapshot_retention = 14
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[[restart]]
+  policy = "always"

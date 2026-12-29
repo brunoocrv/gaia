@@ -104,12 +104,14 @@ func (s *Scheduler) remind(ctx context.Context, today plant.Date) error {
 	if len(tasks) == 0 {
 		return nil
 	}
+	// Shutdown must not come between sending and recording, or the next start
+	// would send again.
+	ctx = context.WithoutCancel(ctx)
 	if err := s.Notifier.SendReminder(ctx, tasks); err != nil {
 		return fmt.Errorf("send reminder: %w", err)
 	}
-	// The message is out, so a failure here must not send it again. Shutdown
-	// must not skip the record either.
-	if err := s.Log.MarkReminderSent(context.WithoutCancel(ctx), today, s.Now()); err != nil {
+	// The message is out, so a failure here must not send it again.
+	if err := s.Log.MarkReminderSent(ctx, today, s.Now()); err != nil {
 		s.Logger.Error("reminder sent but not recorded", "err", err)
 	}
 	return nil

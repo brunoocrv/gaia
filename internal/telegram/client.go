@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -41,6 +42,11 @@ type clientLogger struct{ *slog.Logger }
 func (l clientLogger) Debugf(format string, args ...any) {}
 
 func (l clientLogger) Errorf(format string, args ...any) {
+	for _, arg := range args {
+		if err, ok := arg.(error); ok && errors.Is(err, context.Canceled) {
+			return // a normal shutdown interrupts the poll in progress
+		}
+	}
 	l.Warn("telegram client", "msg", fmt.Sprintf(format, args...))
 }
 

@@ -55,7 +55,7 @@ var cases = []testCase{
 
 	{name: "jasmim", want: advisor.Ambiguous},
 	{name: "lírio", want: advisor.Ambiguous},
-	{name: "dinheiro-em-penca ou planta-do-dinheiro", want: advisor.Ambiguous},
+	{name: "planta-do-dinheiro", want: advisor.Ambiguous},
 
 	{name: "florisbela-do-cerrado-azul", want: advisor.Unknown},
 	{name: "trambolhinha roxa de Marte", want: advisor.Unknown},
