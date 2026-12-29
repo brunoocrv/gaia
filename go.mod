@@ -2,6 +2,8 @@ module plant-bot
 
 go 1.27.0
 
+toolchain go1.27.5
+
 require (
 	github.com/anthropics/anthropic-sdk-go/v2 v2.27.0
 	github.com/mymmrac/telego v1.14.0
