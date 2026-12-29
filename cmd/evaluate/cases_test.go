@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"plant-bot/internal/advisor"
+	"gaia/internal/advisor"
 )
 
 func TestCheck(t *testing.T) {

@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"plant-bot/internal/plant"
-	"plant-bot/internal/storage"
-	"plant-bot/seed"
+	"gaia/internal/plant"
+	"gaia/internal/storage"
+	"gaia/seed"
 )
 
 var now = time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)

@@ -15,9 +15,9 @@ import (
 	"github.com/mymmrac/telego"
 	"github.com/mymmrac/telego/telegoapi"
 
-	"plant-bot/internal/advisor"
-	"plant-bot/internal/care"
-	"plant-bot/internal/plant"
+	"gaia/internal/advisor"
+	"gaia/internal/care"
+	"gaia/internal/plant"
 )
 
 const handleTimeout = 30 * time.Second

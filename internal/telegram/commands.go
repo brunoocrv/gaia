@@ -11,8 +11,8 @@ import (
 
 	"github.com/mymmrac/telego"
 
-	"plant-bot/internal/care"
-	"plant-bot/internal/plant"
+	"gaia/internal/care"
+	"gaia/internal/plant"
 )
 
 type command struct {

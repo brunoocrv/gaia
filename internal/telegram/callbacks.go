@@ -8,8 +8,8 @@ import (
 
 	"github.com/mymmrac/telego"
 
-	"plant-bot/internal/care"
-	"plant-bot/internal/plant"
+	"gaia/internal/care"
+	"gaia/internal/plant"
 )
 
 const staleButton = "Esse botão não vale mais."

@@ -13,7 +13,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"plant-bot/internal/plant"
+	"gaia/internal/plant"
 )
 
 //go:embed migrations/*.sql

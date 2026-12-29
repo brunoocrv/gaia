@@ -1,4 +1,4 @@
-module plant-bot
+module gaia
 
 go 1.27.0
 

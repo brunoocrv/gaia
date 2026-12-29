@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"plant-bot/internal/plant"
+	"gaia/internal/plant"
 )
 
 // Task is something to do for a plant, or the care that settled it.

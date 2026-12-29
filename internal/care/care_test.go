@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"plant-bot/internal/care"
-	"plant-bot/internal/plant"
-	"plant-bot/internal/storage"
-	"plant-bot/seed"
+	"gaia/internal/care"
+	"gaia/internal/plant"
+	"gaia/internal/storage"
+	"gaia/seed"
 )
 
 var (

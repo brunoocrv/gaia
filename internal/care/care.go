@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"plant-bot/internal/plant"
+	"gaia/internal/plant"
 )
 
 const historyLimit = 10

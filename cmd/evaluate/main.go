@@ -13,7 +13,7 @@ import (
 	"sync"
 	"text/tabwriter"
 
-	"plant-bot/internal/advisor"
+	"gaia/internal/advisor"
 )
 
 const parallelRequests = 4

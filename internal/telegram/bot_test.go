@@ -12,10 +12,10 @@ import (
 	"github.com/mymmrac/telego"
 	"github.com/mymmrac/telego/telegoapi"
 
-	"plant-bot/internal/care"
-	"plant-bot/internal/plant"
-	"plant-bot/internal/storage"
-	"plant-bot/seed"
+	"gaia/internal/care"
+	"gaia/internal/plant"
+	"gaia/internal/storage"
+	"gaia/seed"
 )
 
 const (
@@ -80,7 +80,7 @@ func (c *chat) AnswerCallbackQuery(_ context.Context, p *telego.AnswerCallbackQu
 }
 
 func newChat(t *testing.T) *chat {
-	return newChatWith(t, Config{Username: "plant_bot", ChatID: groupID, UserIDs: []int64{bruno.ID, ana.ID}})
+	return newChatWith(t, Config{Username: "gaia_bot", ChatID: groupID, UserIDs: []int64{bruno.ID, ana.ID}})
 }
 
 func newChatWith(t *testing.T, cfg Config) *chat {
@@ -283,9 +283,9 @@ func TestOutsidersAreIgnored(t *testing.T) {
 
 func TestSetupModeOnlyAnswersID(t *testing.T) {
 	for name, cfg := range map[string]Config{
-		"nothing set": {Username: "plant_bot"},
-		"no users":    {Username: "plant_bot", ChatID: groupID},
-		"no chat":     {Username: "plant_bot", UserIDs: []int64{bruno.ID}},
+		"nothing set": {Username: "gaia_bot"},
+		"no users":    {Username: "gaia_bot", ChatID: groupID},
+		"no chat":     {Username: "gaia_bot", UserIDs: []int64{bruno.ID}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newChatWith(t, cfg)
@@ -294,7 +294,7 @@ func TestSetupModeOnlyAnswersID(t *testing.T) {
 			if c.lastID != 0 {
 				t.Fatalf("answered during setup: %q", c.last().text)
 			}
-			m := c.says(stranger, "/id@plant_bot")
+			m := c.says(stranger, "/id@gaia_bot")
 			m.expect(t, "Chat: -100", "Eve: 3")
 			if m.chatID != groupID {
 				t.Errorf("sent to chat %d", m.chatID)
@@ -304,13 +304,13 @@ func TestSetupModeOnlyAnswersID(t *testing.T) {
 }
 
 func TestParseCommand(t *testing.T) {
-	b := &Bot{cfg: Config{Username: "plant_bot"}}
+	b := &Bot{cfg: Config{Username: "gaia_bot"}}
 	tests := []struct {
 		text, name, args string
 		ok               bool
 	}{
 		{"/regar lavanda ontem", "regar", "lavanda ontem", true},
-		{"/Regar@Plant_Bot  lavanda", "regar", "lavanda", true},
+		{"/Regar@Gaia_Bot  lavanda", "regar", "lavanda", true},
 		{"/regar@other_bot lavanda", "", "", false},
 		{"bom dia", "", "", false},
 		{"/", "", "", false},

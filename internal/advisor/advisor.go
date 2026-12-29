@@ -15,7 +15,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"plant-bot/internal/plant"
+	"gaia/internal/plant"
 )
 
 const (

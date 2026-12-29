@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"plant-bot/internal/care"
-	"plant-bot/internal/plant"
+	"gaia/internal/care"
+	"gaia/internal/plant"
 )
 
 const careColumns = `id, plant_id, action, date, user_id, user_name, previous_pruning, undone_at IS NOT NULL`

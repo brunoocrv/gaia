@@ -10,9 +10,9 @@ import (
 
 	"github.com/mymmrac/telego"
 
-	"plant-bot/internal/advisor"
-	"plant-bot/internal/care"
-	"plant-bot/internal/plant"
+	"gaia/internal/advisor"
+	"gaia/internal/care"
+	"gaia/internal/plant"
 )
 
 type fakeAdvisor struct {

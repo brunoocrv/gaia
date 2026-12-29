@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"time"
 
-	"plant-bot/internal/care"
-	"plant-bot/internal/plant"
+	"gaia/internal/care"
+	"gaia/internal/plant"
 )
 
 const (

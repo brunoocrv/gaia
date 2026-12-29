@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"plant-bot/internal/plant"
+	"gaia/internal/plant"
 )
 
 var errBadDate = errors.New("unrecognized date")

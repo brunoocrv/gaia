@@ -1,4 +1,4 @@
-# plant-bot
+# Gaia
 
 A Telegram bot that helps a household keep up with watering and pruning. Every
 morning it tells the group which plants to check, and anyone in the group records
@@ -43,7 +43,7 @@ set -a && . ./.env && set +a && go run ./cmd/bot
 With Docker:
 
 ```bash
-docker build -t plant-bot . && docker run --rm --env-file .env -v plants:/data plant-bot
+docker build -t gaia . && docker run --rm --env-file .env -v plants:/data gaia
 ```
 
 Telegram allows one poller per token, so stop the local bot before starting the

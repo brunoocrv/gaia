@@ -14,13 +14,13 @@ import (
 
 	"github.com/mymmrac/telego"
 
-	"plant-bot/internal/advisor"
-	"plant-bot/internal/care"
-	"plant-bot/internal/config"
-	"plant-bot/internal/reminder"
-	"plant-bot/internal/storage"
-	"plant-bot/internal/telegram"
-	"plant-bot/seed"
+	"gaia/internal/advisor"
+	"gaia/internal/care"
+	"gaia/internal/config"
+	"gaia/internal/reminder"
+	"gaia/internal/storage"
+	"gaia/internal/telegram"
+	"gaia/seed"
 )
 
 const timeZone = "America/Sao_Paulo"

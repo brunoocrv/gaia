@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"plant-bot/internal/advisor"
+	"gaia/internal/advisor"
 )
 
 type days struct{ low, high int }

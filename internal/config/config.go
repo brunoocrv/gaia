@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"plant-bot/internal/reminder"
+	"gaia/internal/reminder"
 )
 
 type Config struct {

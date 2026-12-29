@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"plant-bot/internal/reminder"
+	"gaia/internal/reminder"
 )
 
 func env(vars map[string]string) func(string) string {

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"plant-bot/internal/care"
-	"plant-bot/internal/plant"
+	"gaia/internal/care"
+	"gaia/internal/plant"
 )
 
 func TestCareCommands(t *testing.T) {
