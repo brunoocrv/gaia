@@ -1,0 +1,68 @@
+[
+  {
+    "id": "alecrim",
+    "name": "Alecrim",
+    "warm_days": 2,
+    "cool_days": 9,
+    "pruning_days": 45,
+    "next_pruning": "2027-01-26",
+    "last_watered": "2026-12-28",
+    "water_tip": "Regar só com a terra seca até uns 3 cm de fundo. Molhar bem e esvaziar o pratinho.",
+    "pruning_tip": "Cortar as pontas verdes, até um terço do ramo. Não cortar na madeira sem folhas."
+  },
+  {
+    "id": "lavanda",
+    "name": "Lavanda",
+    "warm_days": 2,
+    "cool_days": 10,
+    "pruning_days": 180,
+    "next_pruning": "2027-03-01",
+    "last_watered": "2026-12-28",
+    "water_tip": "Regar só com a terra seca, na base, sem molhar folhas e flores.",
+    "pruning_tip": "Depois da florada, cortar cerca de um terço, sempre na parte com folhas."
+  },
+  {
+    "id": "gardenia",
+    "name": "Gardênia",
+    "warm_days": 1,
+    "cool_days": 4,
+    "pruning_days": 365,
+    "next_pruning": "2027-03-01",
+    "last_watered": "2026-12-28",
+    "water_tip": "Manter a terra levemente úmida: regar quando a superfície começar a secar, sem encharcar.",
+    "pruning_tip": "Poda leve logo depois da florada. Se ainda houver flores ou botões, adiar."
+  },
+  {
+    "id": "rafia",
+    "name": "Ráfia",
+    "warm_days": 2,
+    "cool_days": 8,
+    "pruning_days": 60,
+    "next_pruning": "2027-02-07",
+    "last_watered": "2026-12-28",
+    "water_tip": "Regar quando os 2 cm de cima da terra estiverem secos.",
+    "pruning_tip": "Tirar só folhas secas e aparar pontas marrons. Não cortar o topo das hastes."
+  },
+  {
+    "id": "jiboia",
+    "name": "Jiboia",
+    "warm_days": 6,
+    "cool_days": 10,
+    "pruning_days": 60,
+    "next_pruning": "2027-02-07",
+    "last_watered": "2026-12-28",
+    "water_tip": "Regar quando os 3 cm de cima da terra estiverem secos.",
+    "pruning_tip": "Encurtar os ramos compridos logo abaixo de um nó."
+  },
+  {
+    "id": "espada",
+    "name": "Espada-de-são-jorge",
+    "warm_days": 15,
+    "cool_days": 30,
+    "pruning_days": 120,
+    "next_pruning": "2027-03-27",
+    "last_watered": "2026-12-28",
+    "water_tip": "Regar só com a terra seca até o fundo, nunca no meio das folhas.",
+    "pruning_tip": "Sem poda de rotina. Cortar só folhas danificadas, rente à terra."
+  }
+]
