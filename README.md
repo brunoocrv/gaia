@@ -57,7 +57,7 @@ fly apps create your-app-name
 ```
 
 ```bash
-fly secrets import < .env
+grep '=.' .env | fly secrets import
 ```
 
 ```bash
@@ -67,7 +67,7 @@ fly deploy --ha=false
 The first deploy creates the volume. `--ha=false` keeps it to one Machine; a second
 one would have its own database and compete for the updates.
 
-After changing `.env`, run `fly secrets import < .env` again. It restarts the bot.
+After changing `.env`, run `grep '=.' .env | fly secrets import` again. It restarts the bot.
 `fly logs` shows what it is doing.
 
 ### Back up the database
