@@ -54,6 +54,9 @@ deployed one.
 Install [flyctl](https://fly.io/docs/flyctl/install/) and sign in with
 `fly auth login`. Pick an app name and write it in `fly.toml`.
 
+The organization needs a card or bought credit. On welcome credit, Fly.io stops every
+Machine after 5 minutes, and one with no public service, like this bot, stays stopped.
+
 ```bash
 fly apps create your-app-name
 ```
