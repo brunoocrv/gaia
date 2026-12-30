@@ -70,6 +70,16 @@ one would have its own database and compete for the updates.
 After changing `.env`, run `grep '=.' .env | fly secrets import` again. It restarts the bot.
 `fly logs` shows what it is doing.
 
+### Deploy from GitHub
+
+`.github/workflows/ci.yml` tests every pull request and every push to `main`, then
+deploys `main` if the tests pass. It needs a token limited to this app, which expires
+after a year:
+
+```bash
+fly tokens create deploy --name github-actions --expiry 8760h | gh secret set FLY_API_TOKEN
+```
+
 ### Back up the database
 
 Fly.io takes a daily snapshot of the volume and keeps it for 14 days. To download a
