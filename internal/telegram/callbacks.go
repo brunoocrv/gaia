@@ -38,8 +38,8 @@ func (b *Bot) handleCallback(ctx context.Context, query *telego.CallbackQuery) e
 }
 
 // tapCare records an action dated today, however old the message is.
-func (b *Bot) tapCare(ctx context.Context, query *telego.CallbackQuery, action plant.Action, plantID string) error {
-	c, created, err := b.care.Record(ctx, plantID, action, b.care.Today(), userOf(&query.From))
+func (b *Bot) tapCare(ctx context.Context, query *telego.CallbackQuery, action plant.Action, plantSlug string) error {
+	c, created, err := b.care.Record(ctx, plantSlug, action, b.care.Today(), userOf(&query.From))
 	if err != nil {
 		b.answer(ctx, query, b.explain(err))
 		return b.refreshTasks(ctx, query, 0)
@@ -96,8 +96,8 @@ func (b *Bot) refreshTasks(ctx context.Context, query *telego.CallbackQuery, car
 	return err
 }
 
-func (b *Bot) tapArchive(ctx context.Context, query *telego.CallbackQuery, plantID string) error {
-	p, err := b.care.Archive(ctx, plantID)
+func (b *Bot) tapArchive(ctx context.Context, query *telego.CallbackQuery, plantSlug string) error {
+	p, err := b.care.Archive(ctx, plantSlug)
 	if err != nil {
 		b.answer(ctx, query, b.explain(err))
 		return nil

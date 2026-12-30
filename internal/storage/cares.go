@@ -11,7 +11,7 @@ import (
 	"gaia/internal/plant"
 )
 
-const careColumns = `id, plant_id, action, date, user_id, user_name, previous_pruning, undone_at IS NOT NULL`
+const careColumns = `id, plant_slug, action, date, user_id, user_name, previous_pruning, undone_at IS NOT NULL`
 
 func scanCare(row scanner) (plant.Care, error) {
 	var (
@@ -19,7 +19,7 @@ func scanCare(row scanner) (plant.Care, error) {
 		date     string
 		previous sql.NullString
 	)
-	err := row.Scan(&c.ID, &c.PlantID, &c.Action, &date, &c.By.ID, &c.By.Name, &previous, &c.Undone)
+	err := row.Scan(&c.ID, &c.PlantSlug, &c.Action, &date, &c.By.ID, &c.By.Name, &previous, &c.Undone)
 	if err != nil {
 		return plant.Care{}, err
 	}
@@ -38,8 +38,8 @@ func scanCare(row scanner) (plant.Care, error) {
 func (s *Store) Record(ctx context.Context, c plant.Care, at time.Time) (recorded plant.Care, created bool, err error) {
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
 		existing, err := scanCare(tx.QueryRowContext(ctx, "SELECT "+careColumns+` FROM cares
-			WHERE plant_id = ? AND action = ? AND date = ? AND undone_at IS NULL`,
-			c.PlantID, c.Action, c.Date.String()))
+			WHERE plant_slug = ? AND action = ? AND date = ? AND undone_at IS NULL`,
+			c.PlantSlug, c.Action, c.Date.String()))
 		if err == nil {
 			recorded = existing
 			return nil
@@ -66,9 +66,9 @@ func insertCare(ctx context.Context, q querier, c plant.Care, at time.Time) (pla
 		c.PreviousPruning = previous
 	}
 	result, err := q.ExecContext(ctx, `INSERT INTO cares
-		(plant_id, action, date, user_id, user_name, previous_pruning, created_at)
+		(plant_slug, action, date, user_id, user_name, previous_pruning, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		c.PlantID, c.Action, c.Date.String(), c.By.ID, c.By.Name, nullDate(c.PreviousPruning), timestamp(at))
+		c.PlantSlug, c.Action, c.Date.String(), c.By.ID, c.By.Name, nullDate(c.PreviousPruning), timestamp(at))
 	if err != nil {
 		return plant.Care{}, err
 	}
@@ -81,7 +81,7 @@ func insertCare(ctx context.Context, q querier, c plant.Care, at time.Time) (pla
 // reschedulePruning applies c to the plant's pruning date and returns the date
 // it replaced, or nil for a plant without a reminder.
 func reschedulePruning(ctx context.Context, q querier, c plant.Care) (*plant.Date, error) {
-	p, err := scanPlant(q.QueryRowContext(ctx, "SELECT "+plantColumns+" FROM plants WHERE id = ?", c.PlantID))
+	p, err := scanPlant(q.QueryRowContext(ctx, "SELECT "+plantColumns+" FROM plants WHERE slug = ?", c.PlantSlug))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, care.ErrPlantNotFound
 	}
@@ -95,22 +95,22 @@ func reschedulePruning(ctx context.Context, q querier, c plant.Care) (*plant.Dat
 	// A pruning entered late must not pull the date back behind a newer one.
 	var superseded bool
 	err = q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cares
-		WHERE plant_id = ? AND action = ? AND date > ? AND undone_at IS NULL)`,
-		c.PlantID, plant.Prune, c.Date.String()).Scan(&superseded)
+		WHERE plant_slug = ? AND action = ? AND date > ? AND undone_at IS NULL)`,
+		c.PlantSlug, plant.Prune, c.Date.String()).Scan(&superseded)
 	if err != nil {
 		return nil, err
 	}
 	if !superseded {
 		next := p.Pruning.NextAfter(c.Action, c.Date)
-		if err := setNextPruning(ctx, q, c.PlantID, next); err != nil {
+		if err := setNextPruning(ctx, q, c.PlantSlug, next); err != nil {
 			return nil, err
 		}
 	}
 	return &p.Pruning.Next, nil
 }
 
-func setNextPruning(ctx context.Context, q querier, plantID string, next plant.Date) error {
-	_, err := q.ExecContext(ctx, "UPDATE plants SET next_pruning = ? WHERE id = ?", next.String(), plantID)
+func setNextPruning(ctx context.Context, q querier, plantSlug string, next plant.Date) error {
+	_, err := q.ExecContext(ctx, "UPDATE plants SET next_pruning = ? WHERE slug = ?", next.String(), plantSlug)
 	return err
 }
 
@@ -148,8 +148,8 @@ func (s *Store) Undo(ctx context.Context, id int64, at time.Time) (plant.Care, e
 func restorePruning(ctx context.Context, tx *sql.Tx, c plant.Care) error {
 	var newer bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cares
-		WHERE plant_id = ? AND action IN (?, ?) AND id > ? AND undone_at IS NULL)`,
-		c.PlantID, plant.Prune, plant.PostponePruning, c.ID).Scan(&newer)
+		WHERE plant_slug = ? AND action IN (?, ?) AND id > ? AND undone_at IS NULL)`,
+		c.PlantSlug, plant.Prune, plant.PostponePruning, c.ID).Scan(&newer)
 	if err != nil {
 		return err
 	}
@@ -159,7 +159,7 @@ func restorePruning(ctx context.Context, tx *sql.Tx, c plant.Care) error {
 	if c.PreviousPruning == nil {
 		return nil
 	}
-	return setNextPruning(ctx, tx, c.PlantID, *c.PreviousPruning)
+	return setNextPruning(ctx, tx, c.PlantSlug, *c.PreviousPruning)
 }
 
 // Care returns one care, undone or not.
@@ -177,7 +177,7 @@ func (s *Store) Care(ctx context.Context, id int64) (plant.Care, error) {
 // LatestSoilChecks returns the most recent watering or moist-soil care of each plant.
 func (s *Store) LatestSoilChecks(ctx context.Context) (map[string]plant.Care, error) {
 	cares, err := s.queryCares(ctx, "SELECT "+careColumns+` FROM (
-		SELECT *, ROW_NUMBER() OVER (PARTITION BY plant_id ORDER BY date DESC, id DESC) AS recency
+		SELECT *, ROW_NUMBER() OVER (PARTITION BY plant_slug ORDER BY date DESC, id DESC) AS recency
 		FROM cares WHERE action IN (?, ?) AND undone_at IS NULL
 	) WHERE recency = 1`, plant.Water, plant.StillMoist)
 	if err != nil {
@@ -185,7 +185,7 @@ func (s *Store) LatestSoilChecks(ctx context.Context) (map[string]plant.Care, er
 	}
 	latest := make(map[string]plant.Care, len(cares))
 	for _, c := range cares {
-		latest[c.PlantID] = c
+		latest[c.PlantSlug] = c
 	}
 	return latest, nil
 }
@@ -200,12 +200,12 @@ func (s *Store) CaresOn(ctx context.Context, date plant.Date) ([]plant.Care, err
 	return cares, nil
 }
 
-// History returns the latest active cares, newest first. An empty plantID means
+// History returns the latest active cares, newest first. An empty plantSlug means
 // every plant.
-func (s *Store) History(ctx context.Context, plantID string, limit int) ([]plant.Care, error) {
+func (s *Store) History(ctx context.Context, plantSlug string, limit int) ([]plant.Care, error) {
 	cares, err := s.queryCares(ctx, "SELECT "+careColumns+` FROM cares
-		WHERE undone_at IS NULL AND (? = '' OR plant_id = ?)
-		ORDER BY date DESC, id DESC LIMIT ?`, plantID, plantID, limit)
+		WHERE undone_at IS NULL AND (? = '' OR plant_slug = ?)
+		ORDER BY date DESC, id DESC LIMIT ?`, plantSlug, plantSlug, limit)
 	if err != nil {
 		return nil, fmt.Errorf("care history: %w", err)
 	}

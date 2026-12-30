@@ -50,7 +50,7 @@ func TestSeedRunsOnlyOnAnEmptyDatabase(t *testing.T) {
 		t.Fatalf("got %d plants, want 6", len(plants))
 	}
 	lavender := plants[1]
-	if lavender.ID != "lavanda" || lavender.WarmDays != 5 {
+	if lavender.Slug != "lavanda" || lavender.WarmDays != 5 {
 		t.Errorf("the second seed overwrote the plant: %+v", lavender)
 	}
 	if want := plant.NewDate(2027, time.March, 1); lavender.Pruning == nil || lavender.Pruning.Next != want {

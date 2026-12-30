@@ -78,7 +78,22 @@ func TestNameKey(t *testing.T) {
 	}
 }
 
-func TestNewID(t *testing.T) {
+func TestDisplayName(t *testing.T) {
+	for typed, want := range map[string]string{
+		"espada-de-são-jorge": "Espada de São Jorge",
+		"costela_de_adão":     "Costela de Adão",
+		"  jiboia   da SALA ": "Jiboia da SALA",
+		"Flor De Maio":        "Flor de Maio",
+		"érica":               "Érica",
+		"---":                 "",
+	} {
+		if got := DisplayName(typed); got != want {
+			t.Errorf("DisplayName(%q) = %q, want %q", typed, got, want)
+		}
+	}
+}
+
+func TestNewSlug(t *testing.T) {
 	tests := []struct {
 		name  string
 		taken []string
@@ -101,12 +116,12 @@ func TestNewID(t *testing.T) {
 			}
 			return false
 		}
-		got := NewID(tt.name, taken)
+		got := NewSlug(tt.name, taken)
 		if got != tt.want {
-			t.Errorf("NewID(%q) = %q, want %q", tt.name, got, tt.want)
+			t.Errorf("NewSlug(%q) = %q, want %q", tt.name, got, tt.want)
 		}
-		if len(got) > maxIDLength {
-			t.Errorf("NewID(%q) is %d bytes long", tt.name, len(got))
+		if len(got) > maxSlugLength {
+			t.Errorf("NewSlug(%q) is %d bytes long", tt.name, len(got))
 		}
 	}
 }

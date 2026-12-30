@@ -14,7 +14,7 @@ import (
 // seedAuthor signs the initial watering records. /historico shows it.
 const seedAuthor = "carga inicial"
 
-const plantColumns = `id, name, position, warm_days, cool_days,
+const plantColumns = `slug, name, position, warm_days, cool_days,
 	pruning_days, next_pruning, water_tip, pruning_tip, light_tip, archived_at IS NOT NULL`
 
 // querier is satisfied by both *sql.DB and *sql.Tx.
@@ -33,7 +33,7 @@ func scanPlant(row scanner) (plant.Plant, error) {
 		pruningDays sql.NullInt64
 		nextPruning sql.NullString
 	)
-	err := row.Scan(&p.ID, &p.Name, &p.Position, &p.WarmDays, &p.CoolDays,
+	err := row.Scan(&p.Slug, &p.Name, &p.Position, &p.WarmDays, &p.CoolDays,
 		&pruningDays, &nextPruning, &p.Tips.Water, &p.Tips.Pruning, &p.Tips.Light, &p.Archived)
 	if err != nil {
 		return plant.Plant{}, err
@@ -50,7 +50,7 @@ func scanPlant(row scanner) (plant.Plant, error) {
 
 // Plants returns every plant in display order, archived ones included.
 func (s *Store) Plants(ctx context.Context) ([]plant.Plant, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+plantColumns+" FROM plants ORDER BY position, id")
+	rows, err := s.db.QueryContext(ctx, "SELECT "+plantColumns+" FROM plants ORDER BY position, slug")
 	if err != nil {
 		return nil, fmt.Errorf("list plants: %w", err)
 	}
@@ -102,31 +102,31 @@ func insertPlant(ctx context.Context, q querier, p plant.Plant) error {
 		nextPruning = nullDate(&p.Pruning.Next)
 	}
 	_, err := q.ExecContext(ctx, `INSERT INTO plants
-		(id, name, position, warm_days, cool_days, pruning_days, next_pruning,
+		(slug, name, position, warm_days, cool_days, pruning_days, next_pruning,
 		 water_tip, pruning_tip, light_tip)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.ID, p.Name, p.Position, p.WarmDays, p.CoolDays, pruningDays, nextPruning,
+		p.Slug, p.Name, p.Position, p.WarmDays, p.CoolDays, pruningDays, nextPruning,
 		p.Tips.Water, p.Tips.Pruning, p.Tips.Light)
 	return err
 }
 
-func (s *Store) SetIntervals(ctx context.Context, plantID string, warmDays, coolDays int) error {
-	return s.updatePlant(ctx, "UPDATE plants SET warm_days = ?, cool_days = ? WHERE id = ?",
-		warmDays, coolDays, plantID)
+func (s *Store) SetIntervals(ctx context.Context, plantSlug string, warmDays, coolDays int) error {
+	return s.updatePlant(ctx, "UPDATE plants SET warm_days = ?, cool_days = ? WHERE slug = ?",
+		warmDays, coolDays, plantSlug)
 }
 
-func (s *Store) SetTips(ctx context.Context, plantID string, tips plant.Tips) error {
-	return s.updatePlant(ctx, "UPDATE plants SET water_tip = ?, pruning_tip = ?, light_tip = ? WHERE id = ?",
-		tips.Water, tips.Pruning, tips.Light, plantID)
+func (s *Store) SetTips(ctx context.Context, plantSlug string, tips plant.Tips) error {
+	return s.updatePlant(ctx, "UPDATE plants SET water_tip = ?, pruning_tip = ?, light_tip = ? WHERE slug = ?",
+		tips.Water, tips.Pruning, tips.Light, plantSlug)
 }
 
-func (s *Store) Archive(ctx context.Context, plantID string, at time.Time) error {
-	return s.updatePlant(ctx, "UPDATE plants SET archived_at = COALESCE(archived_at, ?) WHERE id = ?",
-		timestamp(at), plantID)
+func (s *Store) Archive(ctx context.Context, plantSlug string, at time.Time) error {
+	return s.updatePlant(ctx, "UPDATE plants SET archived_at = COALESCE(archived_at, ?) WHERE slug = ?",
+		timestamp(at), plantSlug)
 }
 
-func (s *Store) Restore(ctx context.Context, plantID string) error {
-	return s.updatePlant(ctx, "UPDATE plants SET archived_at = NULL WHERE id = ?", plantID)
+func (s *Store) Restore(ctx context.Context, plantSlug string) error {
+	return s.updatePlant(ctx, "UPDATE plants SET archived_at = NULL WHERE slug = ?", plantSlug)
 }
 
 func (s *Store) updatePlant(ctx context.Context, query string, args ...any) error {
@@ -145,7 +145,7 @@ func (s *Store) updatePlant(ctx context.Context, query string, args ...any) erro
 }
 
 type seedPlant struct {
-	ID          string     `json:"id"`
+	Slug        string     `json:"slug"`
 	Name        string     `json:"name"`
 	WarmDays    int        `json:"warm_days"`
 	CoolDays    int        `json:"cool_days"`
@@ -173,7 +173,7 @@ func (s *Store) Seed(ctx context.Context, data []byte, at time.Time) error {
 		}
 		for i, sp := range seeds {
 			p := plant.Plant{
-				ID:       sp.ID,
+				Slug:     sp.Slug,
 				Name:     sp.Name,
 				Position: i + 1,
 				WarmDays: sp.WarmDays,
@@ -182,16 +182,16 @@ func (s *Store) Seed(ctx context.Context, data []byte, at time.Time) error {
 				Tips:     plant.Tips{Water: sp.WaterTip, Pruning: sp.PruningTip},
 			}
 			if err := insertPlant(ctx, tx, p); err != nil {
-				return fmt.Errorf("%s: %w", sp.ID, err)
+				return fmt.Errorf("%s: %w", sp.Slug, err)
 			}
 			watering := plant.Care{
-				PlantID: sp.ID,
-				Action:  plant.Water,
-				Date:    sp.LastWatered,
-				By:      plant.User{Name: seedAuthor},
+				PlantSlug: sp.Slug,
+				Action:    plant.Water,
+				Date:      sp.LastWatered,
+				By:        plant.User{Name: seedAuthor},
 			}
 			if _, err := insertCare(ctx, tx, watering, at); err != nil {
-				return fmt.Errorf("%s: %w", sp.ID, err)
+				return fmt.Errorf("%s: %w", sp.Slug, err)
 			}
 		}
 		return nil

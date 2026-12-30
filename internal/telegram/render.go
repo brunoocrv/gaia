@@ -77,7 +77,7 @@ func taskText(header string, tasks []care.Task, today plant.Date, withTips bool)
 }
 
 func taskButtons(task care.Task) []telego.InlineKeyboardButton {
-	name, id := task.Plant.Name, task.Plant.ID
+	name, slug := task.Plant.Name, task.Plant.Slug
 	switch {
 	case task.Done != nil:
 		return []telego.InlineKeyboardButton{
@@ -85,13 +85,13 @@ func taskButtons(task care.Task) []telego.InlineKeyboardButton {
 		}
 	case task.Kind == plant.PruningTask:
 		return []telego.InlineKeyboardButton{
-			button(name+": podei", string(plant.Prune), id),
-			button(fmt.Sprintf("Adiar %d dias", plant.PostponeDays), string(plant.PostponePruning), id),
+			button(name+": podei", string(plant.Prune), slug),
+			button(fmt.Sprintf("Adiar %d dias", plant.PostponeDays), string(plant.PostponePruning), slug),
 		}
 	default:
 		return []telego.InlineKeyboardButton{
-			button(name+": reguei", string(plant.Water), id),
-			button("Ainda úmida", string(plant.StillMoist), id),
+			button(name+": reguei", string(plant.Water), slug),
+			button("Ainda úmida", string(plant.StillMoist), slug),
 		}
 	}
 }
@@ -114,7 +114,7 @@ func taskRefs(keyboard *telego.InlineKeyboardMarkup) []care.TaskRef {
 				refs = append(refs, care.TaskRef{CareID: id})
 			}
 		case string(plant.Water), string(plant.Prune):
-			refs = append(refs, care.TaskRef{PlantID: arg, Kind: plant.Action(verb).Kind()})
+			refs = append(refs, care.TaskRef{PlantSlug: arg, Kind: plant.Action(verb).Kind()})
 		}
 	}
 	return refs

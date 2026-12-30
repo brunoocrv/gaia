@@ -16,11 +16,11 @@ type Task struct {
 }
 
 // TaskRef identifies a task shown earlier. CareID is set when the task was
-// shown as done; otherwise PlantID and Kind are.
+// shown as done; otherwise PlantSlug and Kind are.
 type TaskRef struct {
-	PlantID string
-	Kind    plant.Kind
-	CareID  int64
+	PlantSlug string
+	Kind      plant.Kind
+	CareID    int64
 }
 
 // Status is a plant with its upcoming dates.
@@ -45,7 +45,7 @@ func (s *Service) Statuses(ctx context.Context) ([]Status, error) {
 			continue
 		}
 		next := s.Today()
-		if last, ok := latest[p.ID]; ok {
+		if last, ok := latest[p.Slug]; ok {
 			next = p.NextCheck(last)
 		}
 		statuses = append(statuses, Status{Plant: p, NextCheck: next})
@@ -98,7 +98,7 @@ func (s *Service) Resolve(ctx context.Context, refs []TaskRef) ([]Task, error) {
 	}
 	byPlant := make(map[string]Status, len(statuses))
 	for _, st := range statuses {
-		byPlant[st.Plant.ID] = st
+		byPlant[st.Plant.Slug] = st
 	}
 
 	var tasks []Task
@@ -112,17 +112,17 @@ func (s *Service) Resolve(ctx context.Context, refs []TaskRef) ([]Task, error) {
 			if err != nil {
 				return nil, err
 			}
-			ref.PlantID, ref.Kind = c.PlantID, c.Action.Kind()
+			ref.PlantSlug, ref.Kind = c.PlantSlug, c.Action.Kind()
 			if !c.Undone {
 				done = &c
 			}
 		}
-		st, ok := byPlant[ref.PlantID]
+		st, ok := byPlant[ref.PlantSlug]
 		if !ok {
 			continue
 		}
 		if done == nil {
-			done = lastOfKind(todays, ref.PlantID, ref.Kind)
+			done = lastOfKind(todays, ref.PlantSlug, ref.Kind)
 		}
 		task := st.task(ref.Kind, today)
 		task.Done = done
@@ -131,9 +131,9 @@ func (s *Service) Resolve(ctx context.Context, refs []TaskRef) ([]Task, error) {
 	return tasks, nil
 }
 
-func lastOfKind(cares []plant.Care, plantID string, kind plant.Kind) *plant.Care {
+func lastOfKind(cares []plant.Care, plantSlug string, kind plant.Kind) *plant.Care {
 	for i := len(cares) - 1; i >= 0; i-- {
-		if cares[i].PlantID == plantID && cares[i].Action.Kind() == kind {
+		if cares[i].PlantSlug == plantSlug && cares[i].Action.Kind() == kind {
 			return &cares[i]
 		}
 	}

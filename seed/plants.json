@@ -1,6 +1,6 @@
 [
   {
-    "id": "alecrim",
+    "slug": "alecrim",
     "name": "Alecrim",
     "warm_days": 2,
     "cool_days": 9,
@@ -11,7 +11,7 @@
     "pruning_tip": "Cortar as pontas verdes, até um terço do ramo. Não cortar na madeira sem folhas."
   },
   {
-    "id": "lavanda",
+    "slug": "lavanda",
     "name": "Lavanda",
     "warm_days": 2,
     "cool_days": 10,
@@ -22,7 +22,7 @@
     "pruning_tip": "Depois da florada, cortar cerca de um terço, sempre na parte com folhas."
   },
   {
-    "id": "gardenia",
+    "slug": "gardenia",
     "name": "Gardênia",
     "warm_days": 1,
     "cool_days": 4,
@@ -33,7 +33,7 @@
     "pruning_tip": "Poda leve logo depois da florada. Se ainda houver flores ou botões, adiar."
   },
   {
-    "id": "rafia",
+    "slug": "rafia",
     "name": "Ráfia",
     "warm_days": 2,
     "cool_days": 8,
@@ -44,7 +44,7 @@
     "pruning_tip": "Tirar só folhas secas e aparar pontas marrons. Não cortar o topo das hastes."
   },
   {
-    "id": "jiboia",
+    "slug": "jiboia",
     "name": "Jiboia",
     "warm_days": 6,
     "cool_days": 10,
@@ -55,8 +55,8 @@
     "pruning_tip": "Encurtar os ramos compridos logo abaixo de um nó."
   },
   {
-    "id": "espada",
-    "name": "Espada-de-são-jorge",
+    "slug": "espada",
+    "name": "Espada de São Jorge",
     "warm_days": 15,
     "cool_days": 30,
     "pruning_days": 120,

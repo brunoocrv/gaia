@@ -49,7 +49,7 @@ func TestIntervalCommand(t *testing.T) {
 	c.says(bruno, "/intervalo lavanda 0 10").expect(t, "de 1 a 90 dias")
 	c.says(bruno, "/intervalo lavanda 5").expect(t, "Use assim")
 	c.says(bruno, "/intervalo lavanda cinco dez").expect(t, "Use assim")
-	c.says(bruno, "/plantas").expect(t, "<b>Espada-de-são-jorge</b>\nConferir a terra: 07/01/2027\nPoda: 27/03/2027")
+	c.says(bruno, "/plantas").expect(t, "<b>Espada de São Jorge</b>\nConferir a terra: 07/01/2027\nPoda: 27/03/2027")
 }
 
 func TestTipCommand(t *testing.T) {

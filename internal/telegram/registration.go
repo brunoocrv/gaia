@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/mymmrac/telego"
 
@@ -30,7 +28,7 @@ var wateringProfiles = []struct {
 	{"Gosta de umidade", 2, 4, "samambaia, gardênia", "Regar quando a superfície da terra começar a secar."},
 	{"Rega média", 5, 9, "jiboia, ráfia", "Regar quando os 3 cm de cima da terra estiverem secos."},
 	{"Prefere secar", 7, 14, "zamioculca", "Regar só com a terra seca até a metade do vaso."},
-	{"Suculenta ou cacto", 15, 30, "espada-de-são-jorge", "Regar só com a terra seca até o fundo."},
+	{"Suculenta ou cacto", 15, 30, "espada de São Jorge", "Regar só com a terra seca até o fundo."},
 }
 
 var pruningChoices = []int{60, 90, 180, 365}
@@ -124,18 +122,13 @@ func (b *Bot) handleReply(ctx context.Context, msg *telego.Message) error {
 }
 
 func (b *Bot) receiveName(ctx context.Context, d *draft, text string) error {
-	name := capitalize(strings.Join(strings.Fields(text), " "))
+	name := plant.DisplayName(text)
 	if err := b.care.CheckName(ctx, name); err != nil {
 		return b.askName(ctx, d, b.explain(err))
 	}
 	d.plant.Name = name
 	d.messageID = 0
 	return b.askProfile(ctx, d)
-}
-
-func capitalize(s string) string {
-	first, size := utf8.DecodeRuneInString(s)
-	return string(unicode.ToUpper(first)) + s[size:]
 }
 
 func (b *Bot) receiveDays(ctx context.Context, d *draft, text string) error {

@@ -13,7 +13,7 @@ const (
 )
 
 type Plant struct {
-	ID       string
+	Slug     string // the key; never shown to people
 	Name     string
 	Position int
 	WarmDays int // days between soil checks from October to March
@@ -66,11 +66,11 @@ func (a Action) Kind() Kind {
 
 // Care is one recorded action on a plant.
 type Care struct {
-	ID      int64
-	PlantID string
-	Action  Action
-	Date    Date
-	By      User
+	ID        int64
+	PlantSlug string
+	Action    Action
+	Date      Date
+	By        User
 	// PreviousPruning is the pruning date this action replaced, if any.
 	PreviousPruning *Date
 	Undone          bool

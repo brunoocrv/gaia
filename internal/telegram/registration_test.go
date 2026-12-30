@@ -63,7 +63,7 @@ func TestManualRegistration(t *testing.T) {
 	if p.WarmDays != 7 || p.CoolDays != 14 || p.Pruning.EveryDays != 180 || p.Pruning.Next != plant.NewDate(2027, time.June, 28) {
 		t.Errorf("saved %+v with pruning %+v", p, p.Pruning)
 	}
-	history, err := c.care.History(t.Context(), p.ID)
+	history, err := c.care.History(t.Context(), p.Slug)
 	if err != nil || len(history) != 1 || history[0].By.Name != "Ana" {
 		t.Errorf("history = %+v, %v", history, err)
 	}
@@ -85,7 +85,7 @@ func TestRegistrationWithCustomDays(t *testing.T) {
 	if p.WarmDays != 6 || p.CoolDays != 11 || p.Pruning != nil {
 		t.Errorf("saved %+v", p)
 	}
-	c.says(bruno, "/hoje").expect(t, "Costela-de-adão")
+	c.says(bruno, "/hoje").expect(t, "Costela de Adão")
 }
 
 func TestRegistrationNames(t *testing.T) {

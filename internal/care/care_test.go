@@ -42,27 +42,27 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) record(t *testing.T, plantID string, action plant.Action, date plant.Date) plant.Care {
+func (f *fixture) record(t *testing.T, plantSlug string, action plant.Action, date plant.Date) plant.Care {
 	t.Helper()
-	c, created, err := f.Record(t.Context(), plantID, action, date, bruno)
+	c, created, err := f.Record(t.Context(), plantSlug, action, date, bruno)
 	if err != nil || !created {
-		t.Fatalf("Record(%s, %s, %s) = %t, %v", plantID, action, date, created, err)
+		t.Fatalf("Record(%s, %s, %s) = %t, %v", plantSlug, action, date, created, err)
 	}
 	return c
 }
 
-func (f *fixture) status(t *testing.T, plantID string) care.Status {
+func (f *fixture) status(t *testing.T, plantSlug string) care.Status {
 	t.Helper()
 	statuses, err := f.Statuses(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, st := range statuses {
-		if st.Plant.ID == plantID {
+		if st.Plant.Slug == plantSlug {
 			return st
 		}
 	}
-	t.Fatalf("no status for %s", plantID)
+	t.Fatalf("no status for %s", plantSlug)
 	return care.Status{}
 }
 
@@ -74,7 +74,7 @@ func (f *fixture) pendingIDs(t *testing.T) []string {
 	}
 	var ids []string
 	for _, task := range tasks {
-		ids = append(ids, task.Plant.ID)
+		ids = append(ids, task.Plant.Slug)
 	}
 	return ids
 }
@@ -94,7 +94,7 @@ func TestPending(t *testing.T) {
 	}
 	late := map[string]int{}
 	for _, task := range tasks {
-		late[task.Plant.ID] = task.DaysLate
+		late[task.Plant.Slug] = task.DaysLate
 	}
 	want := map[string]int{"gardenia": 2, "alecrim": 1, "lavanda": 1, "rafia": 1}
 	if len(late) != len(want) {
@@ -237,14 +237,14 @@ func TestPlantWithoutPruningReminder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := f.record(t, p.ID, plant.Prune, f.Today())
-	if got := f.status(t, p.ID).Plant.Pruning; got != nil {
+	c := f.record(t, p.Slug, plant.Prune, f.Today())
+	if got := f.status(t, p.Slug).Plant.Pruning; got != nil {
 		t.Errorf("pruning created a reminder: %+v", got)
 	}
 	if _, err := f.Undo(t.Context(), c.ID); err != nil {
 		t.Errorf("undo: %v", err)
 	}
-	_, _, err = f.Record(t.Context(), p.ID, plant.PostponePruning, f.Today(), bruno)
+	_, _, err = f.Record(t.Context(), p.Slug, plant.PostponePruning, f.Today(), bruno)
 	if !errors.Is(err, care.ErrNoPruningReminder) {
 		t.Errorf("postpone: got %v, want ErrNoPruningReminder", err)
 	}
@@ -259,7 +259,7 @@ func TestAddPlant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := f.status(t, p.ID)
+	st := f.status(t, p.Slug)
 	if st.NextCheck != day(2026, 12, 30) || st.Plant.Pruning.Next != day(2027, 2, 27) {
 		t.Errorf("next check %s, next pruning %s", st.NextCheck, st.Plant.Pruning.Next)
 	}
@@ -267,7 +267,7 @@ func TestAddPlant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if last := statuses[len(statuses)-1].Plant.ID; last != p.ID {
+	if last := statuses[len(statuses)-1].Plant.Slug; last != p.Slug {
 		t.Errorf("last plant is %s, want the new one", last)
 	}
 
@@ -319,8 +319,8 @@ func TestArchive(t *testing.T) {
 	if err != nil || len(history) != 1 || history[0].PlantName != "Gardênia" {
 		t.Errorf("history = %+v, %v", history, err)
 	}
-	if p, err := f.FindArchived(ctx, "gard"); err != nil || p.ID != "gardenia" {
-		t.Errorf("FindArchived = %q, %v", p.ID, err)
+	if p, err := f.FindArchived(ctx, "gard"); err != nil || p.Slug != "gardenia" {
+		t.Errorf("FindArchived = %q, %v", p.Slug, err)
 	}
 	if err := f.Restore(ctx, "gardenia"); err != nil {
 		t.Fatal(err)
@@ -338,8 +338,8 @@ func TestFind(t *testing.T) {
 	for query, want := range map[string]string{
 		"gard": "gardenia", "RAFIA": "rafia", "espada de sao": "espada", "lavanda": "lavanda", "lavanda r": "lavanda-roxa",
 	} {
-		if p, err := f.Find(t.Context(), query); err != nil || p.ID != want {
-			t.Errorf("Find(%q) = %q, %v; want %q", query, p.ID, err, want)
+		if p, err := f.Find(t.Context(), query); err != nil || p.Slug != want {
+			t.Errorf("Find(%q) = %q, %v; want %q", query, p.Slug, err, want)
 		}
 	}
 	_, err := f.Find(t.Context(), "lav")
@@ -357,8 +357,8 @@ func TestResolve(t *testing.T) {
 	f := newFixture(t)
 	watered := f.record(t, "gardenia", plant.Water, f.Today())
 	refs := []care.TaskRef{
-		{PlantID: "gardenia", Kind: plant.SoilCheck}, // a stale button: the plant was watered since
-		{PlantID: "lavanda", Kind: plant.SoilCheck},
+		{PlantSlug: "gardenia", Kind: plant.SoilCheck}, // a stale button: the plant was watered since
+		{PlantSlug: "lavanda", Kind: plant.SoilCheck},
 	}
 	resolve := func(refs ...care.TaskRef) []care.Task {
 		t.Helper()
@@ -384,7 +384,7 @@ func TestResolve(t *testing.T) {
 	if _, err := f.Undo(t.Context(), watered.ID); err != nil {
 		t.Fatal(err)
 	}
-	if tasks := resolve(care.TaskRef{CareID: watered.ID}); tasks[0].Done != nil || tasks[0].Plant.ID != "gardenia" {
+	if tasks := resolve(care.TaskRef{CareID: watered.ID}); tasks[0].Done != nil || tasks[0].Plant.Slug != "gardenia" {
 		t.Errorf("after undo: %+v", tasks)
 	}
 }

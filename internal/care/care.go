@@ -42,23 +42,23 @@ type NameTakenError struct {
 }
 
 func (e *NameTakenError) Error() string {
-	return "name already used by " + e.Existing.ID
+	return "name already used by " + e.Existing.Slug
 }
 
 type Store interface {
 	Plants(ctx context.Context) ([]plant.Plant, error)
 	AddPlant(ctx context.Context, p plant.Plant, lastWatered *plant.Care, at time.Time) error
-	SetIntervals(ctx context.Context, plantID string, warmDays, coolDays int) error
-	SetTips(ctx context.Context, plantID string, tips plant.Tips) error
-	Archive(ctx context.Context, plantID string, at time.Time) error
-	Restore(ctx context.Context, plantID string) error
+	SetIntervals(ctx context.Context, plantSlug string, warmDays, coolDays int) error
+	SetTips(ctx context.Context, plantSlug string, tips plant.Tips) error
+	Archive(ctx context.Context, plantSlug string, at time.Time) error
+	Restore(ctx context.Context, plantSlug string) error
 
 	Record(ctx context.Context, c plant.Care, at time.Time) (recorded plant.Care, created bool, err error)
 	Undo(ctx context.Context, id int64, at time.Time) (plant.Care, error)
 	Care(ctx context.Context, id int64) (plant.Care, error)
 	LatestSoilChecks(ctx context.Context) (map[string]plant.Care, error)
 	CaresOn(ctx context.Context, date plant.Date) ([]plant.Care, error)
-	History(ctx context.Context, plantID string, limit int) ([]plant.Care, error)
+	History(ctx context.Context, plantSlug string, limit int) ([]plant.Care, error)
 }
 
 type Service struct {
@@ -77,11 +77,11 @@ func (s *Service) Today() plant.Date {
 
 // Record registers an action. When the same action already exists for that plant
 // and day, it returns the existing care and false.
-func (s *Service) Record(ctx context.Context, plantID string, action plant.Action, date plant.Date, by plant.User) (plant.Care, bool, error) {
+func (s *Service) Record(ctx context.Context, plantSlug string, action plant.Action, date plant.Date, by plant.User) (plant.Care, bool, error) {
 	if date > s.Today() {
 		return plant.Care{}, false, ErrFutureDate
 	}
-	p, err := s.plantByID(ctx, plantID)
+	p, err := s.plantBySlug(ctx, plantSlug)
 	if err != nil {
 		return plant.Care{}, false, err
 	}
@@ -91,7 +91,7 @@ func (s *Service) Record(ctx context.Context, plantID string, action plant.Actio
 	if action == plant.PostponePruning && p.Pruning == nil {
 		return plant.Care{}, false, ErrNoPruningReminder
 	}
-	return s.store.Record(ctx, plant.Care{PlantID: plantID, Action: action, Date: date, By: by}, s.now())
+	return s.store.Record(ctx, plant.Care{PlantSlug: plantSlug, Action: action, Date: date, By: by}, s.now())
 }
 
 func (s *Service) Undo(ctx context.Context, careID int64) (plant.Care, error) {
@@ -104,23 +104,23 @@ type HistoryEntry struct {
 	PlantName string
 }
 
-// History returns the latest cares, newest first. An empty plantID means every plant.
-func (s *Service) History(ctx context.Context, plantID string) ([]HistoryEntry, error) {
+// History returns the latest cares, newest first. An empty plantSlug means every plant.
+func (s *Service) History(ctx context.Context, plantSlug string) ([]HistoryEntry, error) {
 	plants, err := s.store.Plants(ctx)
 	if err != nil {
 		return nil, err
 	}
-	cares, err := s.store.History(ctx, plantID, historyLimit)
+	cares, err := s.store.History(ctx, plantSlug, historyLimit)
 	if err != nil {
 		return nil, err
 	}
 	names := make(map[string]string, len(plants))
 	for _, p := range plants {
-		names[p.ID] = p.Name
+		names[p.Slug] = p.Name
 	}
 	entries := make([]HistoryEntry, len(cares))
 	for i, c := range cares {
-		entries[i] = HistoryEntry{Care: c, PlantName: names[c.PlantID]}
+		entries[i] = HistoryEntry{Care: c, PlantName: names[c.PlantSlug]}
 	}
 	return entries, nil
 }
@@ -171,34 +171,34 @@ func (s *Service) find(ctx context.Context, name string, archived bool) (plant.P
 	}
 }
 
-func (s *Service) plantByID(ctx context.Context, id string) (plant.Plant, error) {
+func (s *Service) plantBySlug(ctx context.Context, slug string) (plant.Plant, error) {
 	plants, err := s.store.Plants(ctx)
 	if err != nil {
 		return plant.Plant{}, err
 	}
-	i := slices.IndexFunc(plants, func(p plant.Plant) bool { return p.ID == id })
+	i := slices.IndexFunc(plants, func(p plant.Plant) bool { return p.Slug == slug })
 	if i < 0 {
 		return plant.Plant{}, ErrPlantNotFound
 	}
 	return plants[i], nil
 }
 
-func (s *Service) SetIntervals(ctx context.Context, plantID string, warmDays, coolDays int) error {
+func (s *Service) SetIntervals(ctx context.Context, plantSlug string, warmDays, coolDays int) error {
 	if !ValidInterval(warmDays) || !ValidInterval(coolDays) {
 		return ErrInvalidInterval
 	}
-	return s.store.SetIntervals(ctx, plantID, warmDays, coolDays)
+	return s.store.SetIntervals(ctx, plantSlug, warmDays, coolDays)
 }
 
 func ValidInterval(days int) bool { return days >= 1 && days <= plant.MaxIntervalDays }
 
-func (s *Service) SetTips(ctx context.Context, plantID string, tips plant.Tips) error {
+func (s *Service) SetTips(ctx context.Context, plantSlug string, tips plant.Tips) error {
 	for _, tip := range []string{tips.Water, tips.Pruning, tips.Light} {
 		if utf8.RuneCountInString(tip) > plant.MaxTipLength {
 			return ErrTipTooLong
 		}
 	}
-	return s.store.SetTips(ctx, plantID, tips)
+	return s.store.SetTips(ctx, plantSlug, tips)
 }
 
 func (s *Service) Archived(ctx context.Context) ([]plant.Plant, error) {
@@ -210,15 +210,15 @@ func (s *Service) Archived(ctx context.Context) ([]plant.Plant, error) {
 }
 
 // Archive takes a plant out of the routine and keeps its history.
-func (s *Service) Archive(ctx context.Context, plantID string) (plant.Plant, error) {
-	if err := s.store.Archive(ctx, plantID, s.now()); err != nil {
+func (s *Service) Archive(ctx context.Context, plantSlug string) (plant.Plant, error) {
+	if err := s.store.Archive(ctx, plantSlug, s.now()); err != nil {
 		return plant.Plant{}, err
 	}
-	return s.plantByID(ctx, plantID)
+	return s.plantBySlug(ctx, plantSlug)
 }
 
-func (s *Service) Restore(ctx context.Context, plantID string) error {
-	return s.store.Restore(ctx, plantID)
+func (s *Service) Restore(ctx context.Context, plantSlug string) error {
+	return s.store.Restore(ctx, plantSlug)
 }
 
 // CheckName reports whether a new plant may use name.
@@ -267,8 +267,8 @@ func (s *Service) AddPlant(ctx context.Context, n NewPlant, by plant.User) (plan
 	}
 	today := s.Today()
 	p := plant.Plant{
-		ID: plant.NewID(n.Name, func(id string) bool {
-			return slices.ContainsFunc(plants, func(p plant.Plant) bool { return p.ID == id })
+		Slug: plant.NewSlug(n.Name, func(slug string) bool {
+			return slices.ContainsFunc(plants, func(p plant.Plant) bool { return p.Slug == slug })
 		}),
 		Name:     n.Name,
 		WarmDays: n.WarmDays,
@@ -283,10 +283,10 @@ func (s *Service) AddPlant(ctx context.Context, n NewPlant, by plant.User) (plan
 		if *n.LastWatered > today {
 			return plant.Plant{}, ErrFutureDate
 		}
-		watering = &plant.Care{PlantID: p.ID, Action: plant.Water, Date: *n.LastWatered, By: by}
+		watering = &plant.Care{PlantSlug: p.Slug, Action: plant.Water, Date: *n.LastWatered, By: by}
 	}
 	if err := s.store.AddPlant(ctx, p, watering, s.now()); err != nil {
-		return plant.Plant{}, fmt.Errorf("%s: %w", p.ID, err)
+		return plant.Plant{}, fmt.Errorf("%s: %w", p.Slug, err)
 	}
 	return p, nil
 }

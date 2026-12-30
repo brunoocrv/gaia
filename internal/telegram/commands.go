@@ -104,7 +104,7 @@ func (b *Bot) careCommand(action plant.Action, example string) func(context.Cont
 		if err != nil {
 			return b.fail(ctx, err)
 		}
-		c, created, err := b.care.Record(ctx, p.ID, action, date, userOf(msg.From))
+		c, created, err := b.care.Record(ctx, p.Slug, action, date, userOf(msg.From))
 		if err != nil {
 			return b.fail(ctx, err)
 		}
@@ -138,15 +138,15 @@ func splitDate(args string, today plant.Date) (name string, date plant.Date, err
 }
 
 func (b *Bot) showHistory(ctx context.Context, _ *telego.Message, args string) error {
-	plantID := ""
+	plantSlug := ""
 	if args != "" {
 		p, err := b.care.Find(ctx, args)
 		if err != nil {
 			return b.fail(ctx, err)
 		}
-		plantID = p.ID
+		plantSlug = p.Slug
 	}
-	entries, err := b.care.History(ctx, plantID)
+	entries, err := b.care.History(ctx, plantSlug)
 	if err != nil {
 		return b.fail(ctx, err)
 	}
@@ -171,7 +171,7 @@ func (b *Bot) setIntervals(ctx context.Context, _ *telego.Message, args string) 
 	if err != nil {
 		return b.fail(ctx, err)
 	}
-	if err := b.care.SetIntervals(ctx, p.ID, warm, cool); err != nil {
+	if err := b.care.SetIntervals(ctx, p.Slug, warm, cool); err != nil {
 		return b.fail(ctx, err)
 	}
 	return b.say(ctx, bold(p.Name)+": conferir a terra "+intervalText(warm, cool)+".")
@@ -210,7 +210,7 @@ func (b *Bot) setTip(ctx context.Context, name, topic, text string) error {
 	case "luz":
 		p.Tips.Light = text
 	}
-	if err := b.care.SetTips(ctx, p.ID, p.Tips); err != nil {
+	if err := b.care.SetTips(ctx, p.Slug, p.Tips); err != nil {
 		return b.fail(ctx, err)
 	}
 	return b.say(ctx, tipsText(p))
@@ -227,8 +227,8 @@ func (b *Bot) confirmArchive(ctx context.Context, _ *telego.Message, args string
 	_, err = b.send(ctx, message{
 		html: "Tirar " + bold(p.Name) + " da rotina? O histórico fica guardado.",
 		buttons: [][]telego.InlineKeyboardButton{{
-			button("Arquivar", verbArchive, p.ID),
-			button("Manter", verbKeep, p.ID),
+			button("Arquivar", verbArchive, p.Slug),
+			button("Manter", verbKeep, p.Slug),
 		}},
 	})
 	return err
@@ -256,7 +256,7 @@ func (b *Bot) restore(ctx context.Context, _ *telego.Message, args string) error
 	if err != nil {
 		return b.fail(ctx, err)
 	}
-	if err := b.care.Restore(ctx, p.ID); err != nil {
+	if err := b.care.Restore(ctx, p.Slug); err != nil {
 		return b.fail(ctx, err)
 	}
 	return b.say(ctx, bold(p.Name)+" voltou à rotina.")
